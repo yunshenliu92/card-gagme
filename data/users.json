@@ -1,0 +1,14 @@
+{
+  "cloud": {
+    "salt": "441f5a08ee763031051f90cfbcc17a41",
+    "hash": "8f2fe93a93ec10bfbac0f18be6eaf67467942175c5b24fc3fc1c214a74625854",
+    "points": 0,
+    "lastRound": "reset-test"
+  },
+  "admin": {
+    "salt": "f39d7c2253765a00941e7c890963255a",
+    "hash": "fbe43b18cd7bc33fc766ab99f36a5678b8a3483c892882f1c762524f0df26df5",
+    "points": 27,
+    "lastRound": "admin-1797423643355"
+  }
+}
