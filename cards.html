@@ -713,7 +713,9 @@
       pointer-events: none;
       opacity: 0;
       z-index: 200;
-      transition: all 0.25s;
+      transition: opacity 0.25s, transform 0.25s;
+      width: max-content;
+      max-width: min(88vw, 560px);
       text-align: center;
       box-shadow: 0 6px 20px rgba(0,0,0,0.6);
     }
@@ -721,6 +723,13 @@
     .toast-banner.show {
       opacity: 1;
       transform: translate(-50%, -50%) scale(1);
+    }
+
+    .toast-banner.toast-compact {
+      padding: 5px 12px;
+      font-size: 12px;
+      border-radius: 16px;
+      max-width: 60vw;
     }
 
     #lobbyScreen { z-index: 150; }
@@ -1771,6 +1780,14 @@
       }
     }
 
+    .lobby-actions { display: flex; gap: 8px; align-items: stretch; }
+    .lobby-actions .auth-switch { flex: 1 1 0; margin-left: 0; margin-right: 0; min-width: 0; }
+    @media (max-width: 720px) {
+      .top-controls #orientBtn .orient-ico { display: none; }
+      .top-controls .icon-btn { padding-left: 3px; padding-right: 3px; }
+      .top-controls { gap: 3px; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .modal-card,
       .mini-card,
@@ -1778,7 +1795,595 @@
         animation: none;
       }
     }
-  </style>
+    /* ==================== 三维圆桌 + 坐在圆桌旁的三维卡通人物 ==================== */
+    .table-area::before,
+    .table-area::after {
+      display: none;
+    }
+
+    .table-area {
+      background:
+        radial-gradient(ellipse 70% 40% at 50% 100%, rgba(0, 0, 0, 0.35), transparent 70%);
+    }
+
+    .round-table {
+      position: absolute;
+      left: 50%;
+      top: var(--tbl-cy, 300px);
+      width: var(--tbl-w, 680px);
+      height: var(--tbl-h, 272px);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .round-table > div {
+      position: absolute;
+      border-radius: 50%;
+    }
+
+    .rt-shadow {
+      left: -6%;
+      right: -6%;
+      top: 30%;
+      bottom: calc(-1 * var(--tbl-thick, 20px) - 34px);
+      background: radial-gradient(ellipse at 50% 55%, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.38) 45%, rgba(0, 0, 0, 0) 72%);
+      filter: blur(10px);
+    }
+
+    .rt-foot {
+      left: 44%;
+      right: 44%;
+      top: 70%;
+      bottom: calc(-1 * var(--tbl-thick, 20px) - 26px);
+      border-radius: 0 0 40% 40% !important;
+      background: linear-gradient(90deg, #2a1608, #6b3d18 40%, #4a2a10 70%, #1f0f05);
+      box-shadow: 0 10px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    .rt-side {
+      left: -3px;
+      right: -3px;
+      top: calc(var(--tbl-thick, 20px) * 0.55);
+      bottom: calc(-1 * var(--tbl-thick, 20px));
+      background:
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.10) 0 3px, rgba(255, 255, 255, 0.03) 3px 7px),
+        linear-gradient(180deg, #7a4519 0%, #5a3011 45%, #3a1d09 80%, #241105 100%);
+      box-shadow:
+        inset 0 -4px 6px rgba(0, 0, 0, 0.55),
+        inset 0 3px 4px rgba(255, 214, 140, 0.18),
+        0 14px 26px rgba(0, 0, 0, 0.55);
+    }
+
+    .rt-rim {
+      inset: 0;
+      background:
+        linear-gradient(180deg, #f6d58a 0%, #d9a24a 22%, #a86a26 55%, #6e3f14 82%, #4a280c 100%);
+      box-shadow:
+        inset 0 3px 3px rgba(255, 244, 210, 0.65),
+        inset 0 -5px 8px rgba(40, 18, 4, 0.7),
+        0 2px 0 #3a1f0a,
+        0 6px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .rt-rim::after {
+      content: "";
+      position: absolute;
+      inset: 5px 7px 7px 7px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 226, 150, 0.35);
+      pointer-events: none;
+    }
+
+    .rt-felt {
+      left: 3.2%;
+      right: 3.2%;
+      top: 8%;
+      bottom: 9%;
+      background:
+        radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 45%),
+        radial-gradient(ellipse at 50% 42%, #36a06c 0%, #228055 34%, #135c39 64%, #0a3f26 86%, #062c1a 100%);
+      box-shadow:
+        inset 0 8px 18px rgba(0, 0, 0, 0.55),
+        inset 0 -6px 14px rgba(255, 255, 255, 0.06),
+        inset 0 0 0 2px rgba(0, 0, 0, 0.25),
+        0 -1px 0 rgba(255, 230, 170, 0.35);
+    }
+
+    .center-table,
+    .last-play-box {
+      z-index: 4;
+    }
+
+    .desk-watermark {
+      z-index: 4;
+    }
+
+    /* 座位 */
+    .opponents-row.seats3d .player-pod,
+    .opponents-row.seats3d.dense .player-pod,
+    .opponents-row.seats3d.compact .player-pod,
+    .opponents-row.seats3d.compact.mini .player-pod {
+      position: absolute;
+      width: auto;
+      max-width: none;
+      gap: 3px;
+      transform: translate(-50%, -80%);
+      z-index: 2;
+      align-items: center;
+    }
+
+    .opponents-row.seats3d .avatar-wrap,
+    .opponents-row.seats3d.dense .avatar-wrap,
+    .opponents-row.seats3d.compact .avatar-wrap,
+    .opponents-row.seats3d.compact.mini .avatar-wrap,
+    .opponents-row.seats3d .player-pod.active-turn .avatar-wrap {
+      width: 124px;
+      height: 121px;
+      border-radius: 0;
+      background: none;
+      border: none;
+      box-shadow: none;
+      transform: none;
+      overflow: visible;
+      animation: none;
+      filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.45));
+      transition: filter 0.25s, transform 0.25s;
+    }
+
+    .opponents-row.seats3d .avatar-wrap::after {
+      display: none;
+    }
+
+    .opponents-row.seats3d .avatar-portrait {
+      overflow: visible;
+      border-radius: 0;
+    }
+
+    .char3d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    .opponents-row.seats3d.dense .avatar-wrap,
+    .opponents-row.seats3d.dense .player-pod.active-turn .avatar-wrap {
+      width: 104px;
+      height: 102px;
+    }
+
+    .opponents-row.seats3d.crowded .avatar-wrap,
+    .opponents-row.seats3d.crowded .player-pod.active-turn .avatar-wrap {
+      width: 92px;
+      height: 90px;
+    }
+
+    .opponents-row.seats3d.compact .avatar-wrap,
+    .opponents-row.seats3d.compact .player-pod.active-turn .avatar-wrap {
+      width: 78px;
+      height: 76px;
+    }
+
+    .opponents-row.seats3d.compact.mini .avatar-wrap,
+    .opponents-row.seats3d.compact.mini .player-pod.active-turn .avatar-wrap {
+      width: 64px;
+      height: 62px;
+    }
+
+    .opponents-row.seats3d .player-pod.active-turn .avatar-wrap {
+      filter:
+        drop-shadow(0 0 6px rgba(253, 224, 71, 0.95))
+        drop-shadow(0 0 16px rgba(250, 204, 21, 0.7))
+        drop-shadow(0 10px 8px rgba(0, 0, 0, 0.45));
+      animation: charBreath 1.4s ease-in-out infinite;
+    }
+
+    @keyframes charBreath {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-4px) scale(1.045); }
+    }
+
+    .opponents-row.seats3d .player-pod.is-landlord .avatar-wrap {
+      filter:
+        drop-shadow(0 0 5px rgba(248, 113, 113, 0.75))
+        drop-shadow(0 10px 8px rgba(0, 0, 0, 0.45));
+    }
+
+    .opponents-row.seats3d .player-pod.is-landlord.active-turn .avatar-wrap {
+      filter:
+        drop-shadow(0 0 6px rgba(253, 224, 71, 0.95))
+        drop-shadow(0 0 16px rgba(250, 204, 21, 0.7))
+        drop-shadow(0 10px 8px rgba(0, 0, 0, 0.45));
+    }
+
+    /* 名牌：放在人物头顶上方，不遮脸 */
+    .seat-plate {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 7px 3px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.82), rgba(2, 6, 23, 0.72));
+      border: 1px solid rgba(253, 224, 71, 0.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 8px rgba(0, 0, 0, 0.5);
+      white-space: nowrap;
+      position: relative;
+      z-index: 3;
+    }
+
+    .plate-line {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .plate-status {
+      line-height: 1.1;
+      padding: 0 6px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .opponents-row.seats3d .role-badge,
+    .opponents-row.seats3d .ai-tag,
+    .opponents-row.seats3d .card-count-badge,
+    .opponents-row.seats3d.compact .role-badge,
+    .opponents-row.seats3d.compact .ai-tag,
+    .opponents-row.seats3d.compact .card-count-badge,
+    .opponents-row.seats3d.compact.mini .role-badge,
+    .opponents-row.seats3d.compact.mini .ai-tag,
+    .opponents-row.seats3d.compact.mini .card-count-badge {
+      position: static;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .opponents-row.seats3d .card-count-badge {
+      min-width: 18px;
+      height: 18px;
+      font-size: 11px;
+    }
+
+    .opponents-row.seats3d .player-pod.active-turn .seat-plate {
+      border-color: #facc15;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 12px rgba(250, 204, 21, 0.65), 0 3px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .opponents-row.seats3d .open-hand-strip,
+    .opponents-row.seats3d.dense .open-hand-strip,
+    .opponents-row.seats3d.dense.many .open-hand-strip {
+      max-width: 150px;
+      margin-top: 0;
+      flex-wrap: wrap;
+      overflow: visible;
+    }
+
+    .opponents-row.seats3d.crowded .open-hand-strip {
+      max-width: 112px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .opponents-row.seats3d .player-pod.active-turn .avatar-wrap {
+        animation: none;
+      }
+    }
+
+    .opponents-row.seats3d .player-pod,
+    .opponents-row.seats3d.dense .player-pod,
+    .opponents-row.seats3d.compact .player-pod,
+    .opponents-row.seats3d.compact.mini .player-pod {
+      transform: translate(-50%, -80%);
+    }
+
+    .opponents-row.seats3d .seat-info {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 7px);
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .opponents-row.seats3d .player-pod.info-below .seat-info {
+      bottom: auto;
+      top: calc(100% + 3px);
+    }
+
+    .opponents-row.seats3d .player-pod.info-left .seat-info {
+      left: auto;
+      right: calc(50% + 42%);
+      bottom: auto;
+      top: 24%;
+      transform: none;
+      align-items: flex-end;
+    }
+
+    .opponents-row.seats3d .player-pod.info-right .seat-info {
+      left: calc(50% + 42%);
+      bottom: auto;
+      top: 24%;
+      transform: none;
+      align-items: flex-start;
+    }
+
+    .opponents-row.seats3d .player-pod.info-left-low .seat-info {
+      left: auto;
+      right: calc(50% + 42%);
+      bottom: 0;
+      top: auto;
+      transform: none;
+      align-items: flex-end;
+    }
+
+    .opponents-row.seats3d .player-pod.info-right-low .seat-info {
+      left: calc(50% + 42%);
+      bottom: 0;
+      top: auto;
+      transform: none;
+      align-items: flex-start;
+    }
+
+    .opponents-row.seats3d .player-pod.info-high .seat-info {
+      bottom: calc(100% + 30px);
+    }
+
+    .opponents-row.seats3d .player-pod.info-above-left .seat-info {
+      transform: translateX(calc(-50% - 34px));
+    }
+
+    .opponents-row.seats3d .player-pod.info-above-right .seat-info {
+      transform: translateX(calc(-50% + 34px));
+    }
+
+    .opponents-row.seats3d .player-pod {
+      width: 124px;
+    }
+  
+    /* ==================== 随屏幕缩放 + 手机横屏适配 ==================== */
+    :root { --seat-scale: 1; --card-scale: 1; --mini-scale: 1; }
+
+    .opponents-row.seats3d { --fig-w: 124px; --fig-h: 121px; }
+    .opponents-row.seats3d.dense { --fig-w: 104px; --fig-h: 102px; }
+    .opponents-row.seats3d.crowded { --fig-w: 92px; --fig-h: 90px; }
+    .opponents-row.seats3d.compact { --fig-w: 124px; --fig-h: 121px; }
+    .opponents-row.seats3d.compact.mini { --fig-w: 124px; --fig-h: 121px; }
+    .opponents-row.seats3d.compact.dense { --fig-w: 104px; --fig-h: 102px; }
+    .opponents-row.seats3d.compact.crowded { --fig-w: 92px; --fig-h: 90px; }
+
+    .opponents-row.seats3d .avatar-wrap,
+    .opponents-row.seats3d.dense .avatar-wrap,
+    .opponents-row.seats3d.crowded .avatar-wrap,
+    .opponents-row.seats3d.compact .avatar-wrap,
+    .opponents-row.seats3d.compact.mini .avatar-wrap,
+    .opponents-row.seats3d .player-pod.active-turn .avatar-wrap,
+    .opponents-row.seats3d.dense .player-pod.active-turn .avatar-wrap,
+    .opponents-row.seats3d.crowded .player-pod.active-turn .avatar-wrap,
+    .opponents-row.seats3d.compact .player-pod.active-turn .avatar-wrap,
+    .opponents-row.seats3d.compact.mini .player-pod.active-turn .avatar-wrap {
+      width: calc(var(--fig-w) * var(--seat-scale));
+      height: calc(var(--fig-h) * var(--seat-scale));
+    }
+
+    .opponents-row.seats3d .player-pod,
+    .opponents-row.seats3d.dense .player-pod,
+    .opponents-row.seats3d.compact .player-pod,
+    .opponents-row.seats3d.compact.mini .player-pod {
+      width: calc(var(--fig-w) * var(--seat-scale));
+    }
+
+    .opponents-row.seats3d .seat-plate {
+      padding: calc(2px * var(--seat-scale)) calc(7px * var(--seat-scale)) calc(3px * var(--seat-scale));
+      gap: calc(2px * var(--seat-scale));
+      border-radius: calc(10px * var(--seat-scale));
+    }
+    .opponents-row.seats3d .seat-plate .ai-tag,
+    .opponents-row.seats3d .seat-plate .role-badge,
+    .opponents-row.seats3d .seat-plate .plate-status,
+    .opponents-row.seats3d .seat-plate {
+      font-size: calc(11px * max(0.82, var(--seat-scale)));
+    }
+    .opponents-row.seats3d .card-count-badge {
+      min-width: calc(18px * max(0.8, var(--seat-scale)));
+      height: calc(18px * max(0.8, var(--seat-scale)));
+      font-size: calc(11px * max(0.82, var(--seat-scale)));
+    }
+    .opponents-row.seats3d .player-pod.info-above-left .seat-info {
+      transform: translateX(calc(-50% - 34px * var(--seat-scale)));
+    }
+    .opponents-row.seats3d .player-pod.info-above-right .seat-info {
+      transform: translateX(calc(-50% + 34px * var(--seat-scale)));
+    }
+    .opponents-row.seats3d .player-pod.info-high .seat-info {
+      bottom: calc(100% + 30px * var(--seat-scale));
+    }
+
+    /* 手机 / 横屏：标签随人物一起缩小，给标签更多可选位置 */
+    html.narrow-screen .opponents-row.seats3d .seat-plate .ai-tag { display: none; }
+    html.narrow-screen .opponents-row.seats3d .seat-plate,
+    html.narrow-screen .opponents-row.seats3d .seat-plate .role-badge,
+    html.narrow-screen .opponents-row.seats3d .seat-plate .plate-status,
+    html.narrow-screen .opponents-row.seats3d .seat-plate .player-name,
+    html.narrow-screen .opponents-row.seats3d .card-count-badge {
+      font-size: calc(11px * max(0.8, var(--seat-scale)));
+    }
+    html.narrow-screen .opponents-row.seats3d .seat-plate .plate-status span { font-size: inherit !important; }
+    html.narrow-screen .opponents-row.seats3d .seat-plate { padding: 1px calc(5px * var(--seat-scale)) 2px; }
+    html.narrow-screen .opponents-row.seats3d .plate-line { gap: 3px; }
+    html.narrow-screen .opponents-row.seats3d .card-count-badge {
+      min-width: calc(16px * max(0.8, var(--seat-scale)));
+      height: calc(16px * max(0.8, var(--seat-scale)));
+    }
+    .opponents-row.seats3d .player-pod.info-higher .seat-info {
+      bottom: calc(100% + 24px + 30px * var(--seat-scale));
+    }
+    .opponents-row.seats3d .player-pod.info-below-far .seat-info {
+      bottom: auto;
+      top: calc(100% + 25px);
+    }
+    .opponents-row.seats3d .player-pod.info-left-high .seat-info,
+    .opponents-row.seats3d .player-pod.info-right-high .seat-info {
+      bottom: calc(100% - 6px);
+      top: auto;
+      transform: none;
+    }
+    .opponents-row.seats3d .player-pod.info-left-high .seat-info {
+      left: auto;
+      right: calc(50% + 30%);
+      align-items: flex-end;
+    }
+    .opponents-row.seats3d .player-pod.info-right-high .seat-info {
+      left: calc(50% + 30%);
+      align-items: flex-start;
+    }
+
+    .hand-card {
+      width: calc(56px * var(--card-scale));
+      height: calc(84px * var(--card-scale));
+    }
+    .hand-card .card-rank { font-size: calc(17px * var(--card-scale)); }
+    .hand-card .card-suit-small { font-size: calc(13px * var(--card-scale)); }
+    .hand-card .card-suit-big { font-size: calc(24px * var(--card-scale)); }
+    .hand-container { height: calc(118px * var(--card-scale)); }
+
+    .mini-card {
+      width: calc(44px * var(--mini-scale));
+      height: calc(62px * var(--mini-scale));
+    }
+
+    /* 手机横屏：高度很矮，压缩顶栏、提示条、按钮与手牌，保证一屏放下 */
+    html.land-short .top-bar {
+      height: auto;
+      min-height: 0;
+      padding: 3px 10px;
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+    html.land-short .game-title { font-size: 13px; }
+    html.land-short .info-strip {
+      padding-top: 2px;
+      padding-bottom: 2px;
+      font-size: 11px;
+      min-height: 0;
+    }
+    html.land-short .player-bottom-zone {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 2px 8px;
+      padding: 2px 8px 3px;
+      border-radius: 16px 16px 0 0;
+    }
+    html.land-short .selection-hint {
+      order: 1;
+      flex: 1 1 100%;
+      min-height: 0;
+      padding: 1px 8px;
+      font-size: 10px;
+      line-height: 1.25;
+    }
+    html.land-short .action-bar {
+      order: 2;
+      min-height: 0;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+    html.land-short .self-status-bar {
+      order: 3;
+      flex: 0 0 auto;
+      font-size: 10px;
+      padding: 1px 6px;
+    }
+    html.land-short .hand-container {
+      order: 4;
+      flex: 1 1 240px;
+      width: auto;
+      max-width: 62%;
+      padding: 6px 6px 2px;
+    }
+    html.land-short .btn {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 14px;
+    }
+    html.narrow-screen .last-play-box {
+      top: var(--tbl-cy, 43%);
+      width: min(92vw, calc(var(--tbl-w, 680px) * 0.86), 760px);
+    }
+    .last-play-box .last-play-meta {
+      max-width: 100%;
+      text-align: center;
+    }
+    html.narrow-screen .last-play-box .last-play-meta {
+      font-size: 11px;
+      white-space: normal;
+      line-height: 1.3;
+    }
+    html.land-short .last-play-box .played-cards-row .mini-card,
+    html.narrow-screen .last-play-box .played-cards-row .mini-card {
+      width: calc(44px * var(--mini-scale));
+      height: calc(62px * var(--mini-scale));
+    }
+
+    html.land-short .table-area {
+      padding: 2px 8px 2px;
+    }
+    html.land-short .hand-card.selected {
+      transform: translateY(-12px) rotateX(0deg) scale(1.04);
+    }
+
+    /* 很矮的横屏（高度 <= 370）：再压一点底部，手牌完整露出 */
+    /* 横屏 9 人：后排相邻座位的标签再缩小一点，避免相邻标签互相叠住 */
+    html.land-short .opponents-row.seats3d.many .seat-plate,
+    html.land-short .opponents-row.seats3d.many .seat-plate .role-badge,
+    html.land-short .opponents-row.seats3d.many .seat-plate .plate-status,
+    html.land-short .opponents-row.seats3d.many .seat-plate .player-name {
+      font-size: calc(10px * max(0.8, var(--seat-scale)));
+    }
+    html.land-short .opponents-row.seats3d.many .seat-plate { padding: 1px 3px 1px; }
+    html.land-short .opponents-row.seats3d.many .plate-line { gap: 2px; }
+    html.land-short .opponents-row.seats3d.many .card-count-badge {
+      min-width: calc(14px * max(0.8, var(--seat-scale)));
+      height: calc(14px * max(0.8, var(--seat-scale)));
+      font-size: calc(10px * max(0.8, var(--seat-scale)));
+    }
+
+    html.land-short.land-xs .player-bottom-zone {
+      padding-bottom: 1px;
+    }
+    html.land-short.land-xs .hand-container {
+      padding-top: 4px;
+    }
+    html.land-short.land-xs .selection-hint {
+      display: none;
+    }
+
+    /* 横屏：桌面上的底牌 / 出牌缩小并收紧间距，避免压到底部按钮 */
+    html.land-short .last-play-box {
+      gap: 2px;
+    }
+    html.land-short .last-play-box .last-play-meta {
+      padding-top: 1px;
+      padding-bottom: 1px;
+      line-height: 1.2;
+    }
+    html.land-short .last-play-box .played-cards-row .mini-card {
+      font-size: calc(13px * var(--mini-scale));
+    }
+    html.land-short .last-play-box .played-cards-row .mini-card .c-val {
+      font-size: calc(15px * var(--mini-scale));
+    }
+    html.land-short .last-play-box .played-cards-row .mini-card .c-suit {
+      font-size: calc(15px * var(--mini-scale));
+    }
+</style>
 </head>
 <body>
 
@@ -1801,6 +2406,7 @@
 
       <button class="icon-btn" id="lobbyBtn" style="display:none" onclick="backToLobby()">大厅</button>
       <button class="icon-btn" id="logoutBtn" style="display:none" onclick="logout()">退出</button>
+      <button class="icon-btn" id="orientBtn" onclick="toggleOrientation()" title="切换横屏 / 竖屏"><span class="orient-ico">📱</span> 横屏</button>
       <button class="icon-btn" onclick="openRulesModal()">📜 规则</button>
       <button class="icon-btn" onclick="restartRound()">🔄 重开</button>
     </div>
@@ -1815,6 +2421,14 @@
   <!-- 主牌桌 -->
   <main class="table-area">
     <!-- 对手座位区 -->
+    <div class="round-table" id="roundTable" aria-hidden="true">
+      <div class="rt-shadow"></div>
+      <div class="rt-foot"></div>
+      <div class="rt-side"></div>
+      <div class="rt-rim"></div>
+      <div class="rt-felt"></div>
+    </div>
+
     <div class="opponents-row" id="opponentsRow"></div>
 
     <!-- 中央出牌区 -->
@@ -1891,7 +2505,8 @@
           <div class="game-desc">经典三人斗地主</div>
         </button>
       </div>
-      <button type="button" class="btn btn-secondary auth-switch" onclick="logout()">退出登录</button>
+      <div class="lobby-actions"><button type="button" class="btn btn-secondary auth-switch" onclick="logout()">退出登录</button>
+      <button type="button" class="btn btn-secondary auth-switch orient-lobby-btn" onclick="toggleOrientation()">📱 横屏</button></div>
     </div>
   </div>
 
@@ -1919,8 +2534,8 @@
       <ul class="rule-list">
         <li><span class="rule-highlight">定制牌组</span>：54张牌去掉大小王、A、2、3、8，剩余 36 张牌（4~7、9~10、J、Q、K）。</li>
         <li><span class="rule-highlight">开局选人数</span>：2 到 9 人，<b>7 人不能开</b>。<b>3、6、9 人</b>抽走 1 张 K，只剩 3 张 K，<b>三 K 最大，可吃任意四张炸</b>。其他人数保留 4 张 K，<b>四 K 最大，三 K 不能吃四张炸</b>。牌数不能整除时，有人会多 1 张。</li>
-        <li><span class="rule-highlight">先问冲</span>：第 1 局由抓到 <span class="rule-highlight">红心4 (♥4)</span> 的人先表态，之后由上一局独打方先表态。发牌后先轮一圈问冲或不冲。<b>只要有人冲，就不再要牌</b>，由最后一个喊冲的人独打开局。有人冲时，<b>5 人及以内每人 5 分，超过 5 人每人 10 分</b>。</li>
-        <li><span class="rule-highlight">没人冲才要牌</span>：全场都不冲，才进入要牌。只能「不要」或「换牌并要牌」，没有直接要牌。换牌时与其他玩家互换 1 张非 K、不同点数的牌：<b>对方少掉被换走的牌，并多拿到你给出的那张</b>。没人冲时，换牌几人就每人几分。<b>最后一个换牌要牌的人独打</b>；全场都不要时，由先叫的人独打。</li>
+        <li><span class="rule-highlight">先问冲</span>：第 1 局由抓到 <span class="rule-highlight">红心4 (♥4)</span> 的人先表态，之后由上一局独打方先表态。发牌后按顺序轮流问冲或不冲。<b>前面有人冲，后面就不能再冲了，问冲到此为止</b>；<b>只要有人冲，就不再要牌</b>，由这个冲的人独打开局。有人冲时，<b>5 人及以内每人 5 分，超过 5 人每人 10 分</b>。</li>
+        <li><span class="rule-highlight">没人冲才要牌</span>：全场都不冲，才进入要牌。只能「不要」或「换牌并要牌」，没有直接要牌。换牌时与其他玩家互换 1 张非 K、不同点数的牌：<b>对方少掉被换走的牌，并多拿到你给出的那张</b>。没人冲时，换牌几人就每人几分。<b>只有 1 人换牌要牌、其他人都不要时，要牌方直接获胜，不用出牌</b>（此时 1 人换牌，每人 1 分：要牌方从其余每人收 1 分）。2 人或以上换牌要牌时，<b>最后一个换牌要牌的人独打</b>；全场都不要时，由先叫的人独打。</li>
         <li><span class="rule-highlight">积分</span>：独打赢了，其余每人扣本局分数，独打把这些分收齐。独打输了，独打扣掉这么多份，其余每人得一份。5 人又有人冲时，独打赢收 20、输扣 20，其他人各扣或各得 5。分数记在登录账号上。</li>
         <li><span class="rule-highlight">出牌、顺子、连对、炸弹</span>：单吃单、双吃双；<b>3张及以上连续点数算顺子</b>（如 4-5-6、10-J-Q-K，K到顶，因无8故7与9不连）。<b>连对</b>：每个点数正好 2 张，2 对起。可以出 <b>99-1010-JJ</b>、<b>JJ-QQ</b>、<b>JJ-QQ-KK</b>，也可以出 44-55、44-55-66、QQ-KK。9 与 10、10 与 J、J 与 Q、Q 与 K 都相连，只有 7 与 9 不连。同张数才互压。炸弹可压连对。<b>3张及以上同点数为炸弹</b>，可炸任意更小炸弹、所有顺子、连对、单张与对子。</li>
         <li><span class="rule-highlight">提示</span>：点一次选当前最小的可出牌，再点按从小到大切换下一手。手里有多门顺子时会在顺子之间轮换（先 4-5-6，再点到 J-Q-K）。跟牌时只提示压得过桌面的牌，同样从小到大。</li>
@@ -2020,9 +2635,115 @@
       const el = document.getElementById('toastBanner');
       el.textContent = msg;
       el.classList.add('show');
+      positionToast(el);
+      requestAnimationFrame(() => positionToast(el));
+      clearTimeout(el._reposTimer);
+      el._reposTimer = setTimeout(() => positionToast(el), 300);
       clearTimeout(el._timer);
       el._timer = setTimeout(() => el.classList.remove('show'), duration);
     }
+
+    // 提示框不能挡住桌面上的牌（底牌、打出的牌、出牌说明），也不能压住座位标签、顶部栏和底部手牌/按钮。
+    // 默认仍在屏幕正中；正中有冲突时，在屏幕内找离正中最近、冲突最小的位置。
+    function positionToast(el) {
+      if (!el || !el.classList.contains('show')) return;
+      el.style.left = '';
+      el.style.top = '';
+      el.classList.remove('toast-compact');
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const vis = (e) => {
+        if (!e) return false;
+        const cs = getComputedStyle(e);
+        const r = e.getBoundingClientRect();
+        return cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0.05 && r.width > 0 && r.height > 0;
+      };
+      const hard = [];
+      const box = document.getElementById('lastPlayBox');
+      if (box && vis(box)) {
+        [...box.children].forEach((c) => { if (vis(c)) hard.push(c.getBoundingClientRect()); });
+      }
+      document.querySelectorAll('#opponentsRow .seat-info, #opponentsRow .seat-bubble').forEach((e) => {
+        if (vis(e)) hard.push(e.getBoundingClientRect());
+      });
+      ['.top-bar', '.info-strip'].forEach((sel) => {
+        const e = document.querySelector(sel);
+        if (vis(e)) hard.push(e.getBoundingClientRect());
+      });
+      ['actionBar', 'selfStatusBar'].forEach((id) => {
+        const e = document.getElementById(id);
+        if (!e || !vis(e)) return;
+        const kids = [...e.children].filter(vis);
+        if (kids.length) kids.forEach((c) => hard.push(c.getBoundingClientRect()));
+        else if (e.textContent.trim()) hard.push(e.getBoundingClientRect());
+      });
+      const hc = document.getElementById('playerHandContainer');
+      if (hc) {
+        const cards = [...hc.querySelectorAll('.hand-card')].filter(vis).map((c) => c.getBoundingClientRect());
+        if (cards.length) {
+          hard.push({
+            left: Math.min(...cards.map((r) => r.left)), right: Math.max(...cards.map((r) => r.right)),
+            top: Math.min(...cards.map((r) => r.top)) - 14, bottom: Math.max(...cards.map((r) => r.bottom))
+          });
+        }
+      }
+      const soft = [];
+      document.querySelectorAll('#opponentsRow .avatar-wrap').forEach((e) => { if (vis(e)) soft.push([e.getBoundingClientRect(), 3]); });
+      const hint = document.getElementById('selectionHint');
+      if (vis(hint)) soft.push([hint.getBoundingClientRect(), 0.3]);
+      const area = (a, b, pad) => {
+        const w = Math.min(a.right, b.right + pad) - Math.max(a.left, b.left - pad);
+        const h = Math.min(a.bottom, b.bottom + pad) - Math.max(a.top, b.top - pad);
+        return w > 0 && h > 0 ? w * h : 0;
+      };
+      const search = () => {
+        // 用布局尺寸而不是 getBoundingClientRect：弹出动画期间有 scale(0.8)，量出来会偏小，动画结束后提示框变大会盖住牌
+        const tw = el.offsetWidth;
+        const th = el.offsetHeight;
+        const cx0 = vw / 2;
+        const cy0 = vh / 2;
+        const score = (cx, cy) => {
+          const r = { left: cx - tw / 2, right: cx + tw / 2, top: cy - th / 2, bottom: cy + th / 2 };
+          let s = 0;
+          hard.forEach((o) => { s += area(r, o, 3) * 1000; });
+          soft.forEach(([o, w]) => { s += area(r, o, 0) * w; });
+          return s;
+        };
+        let best = [cx0, cy0];
+        let bestScore = score(cx0, cy0);
+        let bestDist = 0;
+        if (bestScore > 0) {
+          for (let cy = th / 2 + 3; cy <= vh - th / 2 - 3; cy += 3) {
+            for (let cx = tw / 2 + 4; cx <= vw - tw / 2 - 4; cx += 6) {
+              const s = score(cx, cy);
+              const d = Math.hypot(cx - cx0, cy - cy0);
+              if (s < bestScore - 0.5 || (Math.abs(s - bestScore) <= 0.5 && d < bestDist - 0.5)) {
+                bestScore = s; best = [cx, cy]; bestDist = d;
+              }
+            }
+          }
+        }
+        return { best, bestScore, cx0, cy0 };
+      };
+      let res = search();
+      const hardHit = res.bestScore >= 1000;
+      if (hardHit || res.bestScore > 1500) {
+        el.classList.add('toast-compact');
+        const res2 = search();
+        if (res2.bestScore < res.bestScore - 0.5) res = res2;
+        else if (!(hardHit && res2.bestScore < 1000)) {
+          el.classList.remove('toast-compact');
+          res = search();
+        }
+      }
+      if (Math.abs(res.best[0] - res.cx0) > 0.5) el.style.left = Math.round(res.best[0]) + 'px';
+      if (Math.abs(res.best[1] - res.cy0) > 0.5) el.style.top = Math.round(res.best[1]) + 'px';
+    }
+
+    window.addEventListener('resize', () => {
+      const el = document.getElementById('toastBanner');
+      if (el) positionToast(el);
+    });
 
     // ==================== 牌组生成与洗牌 ====================
     function buildFullCustomDeck() {
@@ -2074,6 +2795,451 @@
     function seatName(index) {
       if (index === 0) return state.authName || '我';
       return `AI人形${index}`;
+    }
+
+// ==================== 三维卡通人物（离线 SVG，分层体积光影） ====================
+const CHAR3D_LOOKS = [
+  { skin: ['#ffe3cc', '#f6c6a4', '#d99a74'], hair: ['#4b5563', '#1f2937', '#0b0f19'], style: 'short', shirt: ['#38bdf8', '#0e7490', '#0a4a63'], accent: '#e0f2fe', glasses: false },
+  { skin: ['#f9d3b4', '#e9b48a', '#c4865c'], hair: ['#7a4a30', '#4a2c1d', '#2a160c'], style: 'bob', shirt: ['#fb7185', '#be123c', '#7f0d29'], accent: '#ffe4e6', glasses: false },
+  { skin: ['#fff0e0', '#f8d7b9', '#dcae86'], hair: ['#374151', '#111827', '#030712'], style: 'bun', shirt: ['#818cf8', '#4338ca', '#2a2386'], accent: '#e0e7ff', glasses: true },
+  { skin: ['#e6b48c', '#c98e63', '#9c6440'], hair: ['#334155', '#0f172a', '#020617'], style: 'curly', shirt: ['#34d399', '#047857', '#03412f'], accent: '#d1fae5', glasses: false },
+  { skin: ['#fbe0bd', '#f1c27d', '#c7924f'], hair: ['#b4532a', '#7c2d12', '#451a09'], style: 'side', shirt: ['#fbbf24', '#b45309', '#7a3706'], accent: '#fef3c7', glasses: false },
+  { skin: ['#f8d6ba', '#e7b98f', '#bd8a62'], hair: ['#64748b', '#334155', '#1e293b'], style: 'pony', shirt: ['#a78bfa', '#7c3aed', '#4c1d95'], accent: '#ede9fe', glasses: false },
+  { skin: ['#ffe3cc', '#f6cfae', '#d6a07c'], hair: ['#71717a', '#3f3f46', '#18181b'], style: 'bun', shirt: ['#64748b', '#334155', '#1b2433'], accent: '#f1f5f9', glasses: false },
+  { skin: ['#f0c39c', '#d9a273', '#a8724a'], hair: ['#3f3f46', '#18181b', '#09090b'], style: 'spike', shirt: ['#2dd4bf', '#0f766e', '#084540'], accent: '#ccfbf1', glasses: true }
+];
+let char3dSeq = 0;
+
+function char3dHairBack(style, u) {
+  const H = `url(#${u}h)`;
+  if (style === 'bob') return `<path d="M58 66c0-26 13-42 32-42s32 16 32 42v30c0 8-4 13-9 14l-3-22c-6 4-13 5-20 5s-14-1-20-5l-3 22c-5-1-9-6-9-14z" fill="${H}"/>`;
+  if (style === 'pony') return `<path d="M116 44c14 2 20 14 17 30-2 12-8 20-14 24 3-10 3-20 0-28z" fill="${H}"/><ellipse cx="124" cy="40" rx="7" ry="6" fill="${H}"/>`;
+  if (style === 'bun') return `<circle cx="90" cy="24" r="11" fill="${H}"/><ellipse cx="86" cy="20" rx="4" ry="2.5" fill="#fff" opacity=".25"/>`;
+  if (style === 'curly') return `<g fill="${H}"><circle cx="64" cy="44" r="12"/><circle cx="76" cy="31" r="13"/><circle cx="92" cy="27" r="13"/><circle cx="107" cy="32" r="13"/><circle cx="117" cy="45" r="12"/><circle cx="60" cy="60" r="10"/><circle cx="121" cy="61" r="10"/></g>`;
+  return '';
+}
+
+function char3dHairFront(style, u) {
+  const H = `url(#${u}h)`;
+  const shine = `<path d="M70 40c6-8 16-11 26-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".28"/>`;
+  let p = '';
+  if (style === 'bob') p = `<path d="M59 64c0-22 13-37 31-37s31 15 31 37c-3-9-8-14-15-16-4 7-12 11-22 11-7 0-12-2-15-5-5 2-8 5-10 10z" fill="${H}"/>`;
+  else if (style === 'bun') p = `<path d="M60 62c-1-21 12-36 30-36s31 15 30 36c-4-12-11-19-22-20-3 5-8 8-15 8-9 0-17 4-23 12z" fill="${H}"/>`;
+  else if (style === 'side') p = `<path d="M59 64c-2-22 12-38 31-38 15 0 27 8 30 22-9-6-19-7-29-3-9 4-15 10-18 18-3-3-8-3-14 1z" fill="${H}"/><path d="M86 30c8 4 12 10 12 18" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="2"/>`;
+  else if (style === 'pony') p = `<path d="M59 63c-1-22 12-37 31-37s32 15 31 37c-4-11-10-16-18-17-8 6-22 9-34 6-5 2-8 6-10 11z" fill="${H}"/>`;
+  else if (style === 'curly') p = `<g fill="${H}"><circle cx="66" cy="50" r="10"/><circle cx="78" cy="40" r="11"/><circle cx="92" cy="37" r="11"/><circle cx="106" cy="41" r="11"/><circle cx="116" cy="51" r="9"/></g>`;
+  else if (style === 'spike') p = `<path d="M59 63c-2-16 4-27 10-31l1-9 8 7 6-10 6 9 8-9 3 10 9-5-1 9c7 4 12 12 12 29-5-10-12-15-22-15-12 0-22 4-30 8-4 2-7 4-10 7z" fill="${H}"/>`;
+  else p = `<path d="M59 63c-1-21 12-37 31-37s32 16 31 37c-3-10-8-16-15-18-6 4-14 6-23 5-9 0-17 5-24 13z" fill="${H}"/><path d="M108 34c-4 6-10 9-18 10" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="2"/>`;
+  return p + shine;
+}
+
+function char3dSvg(seatIndex, isLandlord) {
+  const v = CHAR3D_LOOKS[(Math.max(1, seatIndex) - 1) % CHAR3D_LOOKS.length];
+  const u = `k${seatIndex}_${++char3dSeq}_`;
+  const glasses = v.glasses
+    ? `<g fill="rgba(255,255,255,.12)" stroke="#1f2937" stroke-width="1.8"><circle cx="77" cy="66" r="8.2"/><circle cx="103" cy="66" r="8.2"/><path d="M85.2 66h9.6" fill="none"/><path d="M68.8 64l-6-2M111.2 64l6-2" fill="none"/></g>`
+    : '';
+  const hat = isLandlord ? `
+    <g>
+      <ellipse cx="90" cy="33" rx="36" ry="8" fill="#6b3d05"/>
+      <ellipse cx="90" cy="31.5" rx="36" ry="7.5" fill="url(#${u}gold)"/>
+      <path d="M63 31c0-17 11-27 27-27s27 10 27 27c-8 4-17 5.5-27 5.5S71 35 63 31z" fill="url(#${u}crown)"/>
+      <path d="M70 25c1-9 7-15 15-17" fill="none" stroke="#fff7cc" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+      <path d="M63 30c8 3.5 17 5 27 5s19-1.5 27-5v3.5c-8 3.5-17 5-27 5s-19-1.5-27-5z" fill="#b91c1c"/>
+      <circle cx="90" cy="33.5" r="3.2" fill="#fde047" stroke="#92400e" stroke-width="1"/>
+    </g>` : '';
+  return `<svg class="char3d" viewBox="0 0 180 176" aria-hidden="true">
+    <defs>
+      <radialGradient id="${u}s" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="${v.skin[0]}"/><stop offset=".55" stop-color="${v.skin[1]}"/><stop offset="1" stop-color="${v.skin[2]}"/></radialGradient>
+      <radialGradient id="${u}h" cx="36%" cy="22%" r="85%"><stop offset="0" stop-color="${v.hair[0]}"/><stop offset=".55" stop-color="${v.hair[1]}"/><stop offset="1" stop-color="${v.hair[2]}"/></radialGradient>
+      <linearGradient id="${u}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${v.shirt[0]}"/><stop offset=".5" stop-color="${v.shirt[1]}"/><stop offset="1" stop-color="${v.shirt[2]}"/></linearGradient>
+      <linearGradient id="${u}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5426"/><stop offset=".5" stop-color="#5e3616"/><stop offset="1" stop-color="#3a200c"/></linearGradient>
+      <linearGradient id="${u}gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef3c7"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#b7791f"/></linearGradient>
+      <radialGradient id="${u}crown" cx="35%" cy="25%" r="80%"><stop offset="0" stop-color="#fde68a"/><stop offset=".55" stop-color="#e0a526"/><stop offset="1" stop-color="#8a5a0a"/></radialGradient>
+      <radialGradient id="${u}eye" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#0b1120"/></radialGradient>
+    </defs>
+    <ellipse cx="90" cy="170" rx="62" ry="7" fill="#000" opacity=".32"/>
+    <!-- 椅背 -->
+    <rect x="36" y="92" width="108" height="80" rx="18" fill="url(#${u}w)"/>
+    <rect x="43" y="98" width="94" height="66" rx="13" fill="#7a4520" opacity=".55"/>
+    <path d="M40 106c0-8 6-12 14-12h72c8 0 14 4 14 12" fill="none" stroke="#c98a4b" stroke-width="2.5" opacity=".55"/>
+    ${char3dHairBack(v.style, u)}
+    <!-- 手臂与手 -->
+    <path d="M52 118c-10 8-14 24-12 44" fill="none" stroke="${v.shirt[2]}" stroke-width="19" stroke-linecap="round"/>
+    <path d="M128 118c10 8 14 24 12 44" fill="none" stroke="${v.shirt[2]}" stroke-width="19" stroke-linecap="round"/>
+    <path d="M52 118c-10 8-14 24-12 44" fill="none" stroke="url(#${u}b)" stroke-width="15" stroke-linecap="round"/>
+    <path d="M128 118c10 8 14 24 12 44" fill="none" stroke="url(#${u}b)" stroke-width="15" stroke-linecap="round"/>
+    <!-- 身体 -->
+    <path d="M40 176c0-30 8-50 26-60 8-4 15-6 24-6s16 2 24 6c18 10 26 30 26 60z" fill="url(#${u}b)"/>
+    <path d="M116 112c14 10 22 30 22 64h-14c0-26-3-46-8-64z" fill="#000" opacity=".18"/>
+    <path d="M52 128c4-8 10-13 16-16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".28"/>
+    <!-- 衣领 -->
+    <path d="M74 111l16 17 16-17-6-3-10 6-10-6z" fill="${v.accent}"/>
+    <path d="M86 124h8v16h-8z" fill="${v.shirt[2]}" opacity=".6"/>
+    <!-- 脖子 -->
+    <path d="M80 92h20v20c0 5-4 8-10 8s-10-3-10-8z" fill="url(#${u}s)"/>
+    <path d="M80 94c3 7 7 10 10 10s7-3 10-10v-4H80z" fill="#000" opacity=".2"/>
+    <!-- 耳朵 -->
+    <ellipse cx="59" cy="68" rx="6" ry="8" fill="${v.skin[1]}"/>
+    <ellipse cx="121" cy="68" rx="6" ry="8" fill="${v.skin[2]}"/>
+    <ellipse cx="59.5" cy="68" rx="3" ry="4.5" fill="${v.skin[2]}" opacity=".55"/>
+    <!-- 头 -->
+    <ellipse cx="90" cy="64" rx="31" ry="33" fill="url(#${u}s)"/>
+    <ellipse cx="77" cy="45" rx="11" ry="6" fill="#fff" opacity=".22" transform="rotate(-25 77 45)"/>
+    ${char3dHairFront(v.style, u)}
+    <!-- 眉毛 -->
+    <path d="M70 57c3-2.5 8-2.5 11 0" fill="none" stroke="${v.hair[1]}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M99 57c3-2.5 8-2.5 11 0" fill="none" stroke="${v.hair[1]}" stroke-width="2.2" stroke-linecap="round"/>
+    <!-- 眼睛 -->
+    <ellipse cx="77" cy="66" rx="5.4" ry="6.4" fill="#fff"/>
+    <ellipse cx="103" cy="66" rx="5.4" ry="6.4" fill="#fff"/>
+    <circle cx="78" cy="67" r="3.8" fill="url(#${u}eye)"/>
+    <circle cx="104" cy="67" r="3.8" fill="url(#${u}eye)"/>
+    <circle cx="79.4" cy="65.4" r="1.5" fill="#fff"/>
+    <circle cx="105.4" cy="65.4" r="1.5" fill="#fff"/>
+    <circle cx="76.8" cy="68.6" r=".7" fill="#fff" opacity=".8"/>
+    <circle cx="102.8" cy="68.6" r=".7" fill="#fff" opacity=".8"/>
+    <!-- 腮红与鼻子 -->
+    <ellipse cx="69" cy="76" rx="5.5" ry="3" fill="#f47272" opacity=".38"/>
+    <ellipse cx="111" cy="76" rx="5.5" ry="3" fill="#f47272" opacity=".38"/>
+    <path d="M90 70c-1 3-2 5-1 6.5 1 1 2.5 1 3.5 0" fill="none" stroke="${v.skin[2]}" stroke-width="1.6" stroke-linecap="round"/>
+    <!-- 嘴 -->
+    <path d="M82 82.5c4.5 5 11.5 5 16 0" fill="#9f3a3a" stroke="#7f2d2d" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M85.5 86c2.5 1.6 6.5 1.6 9 0" fill="none" stroke="#fda4a4" stroke-width="1.4" stroke-linecap="round"/>
+    ${glasses}
+    <!-- 放在桌上的手 -->
+    <ellipse cx="45" cy="166" rx="10" ry="7.5" fill="url(#${u}s)"/>
+    <ellipse cx="135" cy="166" rx="10" ry="7.5" fill="url(#${u}s)"/>
+    <path d="M40 163c2-2 6-2 8 0" fill="none" stroke="#fff" stroke-width="1.5" opacity=".35" stroke-linecap="round"/>
+    ${hat}
+  </svg>`;
+}
+
+    // ==================== 圆桌几何与座位（人物坐在圆桌外侧） ====================
+
+    // 按视口宽高计算人物 / 手牌缩放；桌面大屏保持 1
+    function applyUiScale() {
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 800;
+      const landShort = vw > vh && vh <= 520 && vw <= 1100;
+      let seat;
+      if (vh >= vw) {
+        // 竖屏：主要跟宽度走，手机上人物明显变小
+        seat = vw / 760;
+      } else if (landShort) {
+        // 手机横屏：跟高度走
+        seat = vh / 600;
+      } else {
+        seat = Math.min(vw / 1100, vh / 720);
+      }
+      seat = Math.max(0.46, Math.min(1, seat));
+      let card = 1;
+      let mini = 1;
+      if (landShort) {
+        card = Math.max(0.56, Math.min(0.8, vh / 500));
+        if (vh <= 370) card = Math.min(card, 0.64);
+        mini = Math.max(0.5, Math.min(0.72, vh / 600));
+      } else if (vw <= 480) {
+        card = Math.max(0.82, Math.min(1, vw / 430));
+        mini = Math.max(0.78, Math.min(1, vw / 420));
+      }
+      const root = document.documentElement;
+      root.style.setProperty('--seat-scale', seat.toFixed(3));
+      root.style.setProperty('--card-scale', card.toFixed(3));
+      root.style.setProperty('--mini-scale', mini.toFixed(3));
+      root.classList.toggle('land-short', landShort);
+      root.classList.toggle('land-xs', landShort && vh <= 376);
+      root.classList.toggle('narrow-screen', vw <= 720 || landShort);
+      return { seat, card, landShort };
+    }
+
+    function tableGeom(area) {
+      const ui = applyUiScale();
+      const areaW = area ? area.clientWidth : window.innerWidth;
+      const areaH = area ? area.clientHeight : window.innerHeight;
+      const bottomZone = document.querySelector('.player-bottom-zone');
+      const areaRect = area ? area.getBoundingClientRect() : { top: 0 };
+      const bottomTop = bottomZone ? bottomZone.getBoundingClientRect().top - areaRect.top : areaH;
+      const compact = areaH < 600 || ui.landShort;
+      const narrow = areaW <= 720;
+      const portraitPhone = narrow && areaH > areaW;
+      const thick = compact ? 12 : 20;
+      let tw;
+      let ryRatio;
+      if (ui.landShort) {
+        ryRatio = 0.4;
+        tw = Math.min(areaW * 0.54, 540);
+      } else if (portraitPhone) {
+        tw = Math.min(areaW * 0.72, 520);
+        ryRatio = 0.46;
+      } else {
+        tw = Math.min(areaW * (narrow ? 0.6 : 0.54), compact ? 560 : 720);
+        ryRatio = narrow ? 0.5 : 0.4;
+      }
+      let rx = tw / 2;
+      let ry = rx * ryRatio;
+      const margin = thick + (compact ? 12 : 26);
+      let cy = bottomTop - margin - ry;
+      const headroom = ry + (compact ? 60 : 96) * Math.max(0.7, ui.seat);
+      cy = Math.max(headroom, cy);
+      if (portraitPhone) {
+        // 竖屏手机：桌面不要一直贴着底部，往可用区域中间抬一些
+        const low = cy;
+        cy = headroom + (low - headroom) * 0.42;
+      }
+      if (ui.landShort) {
+        // 横屏：保证桌子下沿（含厚度）不被底部操作区盖住
+        cy = Math.min(cy, bottomTop - margin - ry);
+        cy = Math.max(ry + 34, cy);
+      }
+      // 6 人以上时前排座位在桌子正前方：桌子最多整体缩小到原来的 78%（保持圆桌比例），
+      // 仍放不下时前排座位在 placeSeatsOutsideTable 里改为贴着桌子两侧、底部操作区之上
+      const pc = (typeof ddz !== 'undefined' && ddz.active) ? 3 : ((typeof state !== 'undefined' && state.playerCount) || 3);
+      if (pc >= 6 && (ui.landShort || narrow)) {
+        const figH = (pc >= 8 ? 90 : 102) * ui.seat;
+        const reserve = figH * 0.3 + (ui.landShort ? 4 : 24);
+        const limit = bottomTop - reserve;
+        const ratio = ry / rx;
+        const minRx = rx * 0.78;
+        for (let k = 0; k < 40 && cy + ry + thick * 0.9 + figH * 0.2 > limit; k++) {
+          const over = cy + ry + thick * 0.9 + figH * 0.2 - limit;
+          if (rx > minRx + 0.5) {
+            rx = Math.max(minRx, rx - Math.max(2, over));
+            ry = rx * ratio;
+            continue;
+          }
+          break;
+        }
+      }
+      const g = { areaW, areaH, bottomTop, compact, narrow, thick, rx, ry, cy, cx: areaW / 2 };
+      if (area) {
+        area.style.setProperty('--tbl-w', `${(rx * 2).toFixed(1)}px`);
+        area.style.setProperty('--tbl-h', `${(ry * 2).toFixed(1)}px`);
+        area.style.setProperty('--tbl-cy', `${cy.toFixed(1)}px`);
+        area.style.setProperty('--tbl-thick', `${thick}px`);
+      }
+      return g;
+    }
+
+    // 沿角度 a 从桌心到桌沿外缘（含木边与厚度）的距离，再加一点外扩
+    function rimDistance(g, a, gap) {
+      const c = Math.cos(a), sn = Math.sin(a);
+      const base = 1 / Math.sqrt((c * c) / (g.rx * g.rx) + (sn * sn) / (g.ry * g.ry));
+      const extra = g.thick * 0.55 + Math.max(0, sn) * g.thick * 0.9;
+      return base + extra + gap;
+    }
+
+    function rectsOverlap(a, b, pad = 0) {
+      return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+    }
+
+    function relRect(el, origin) {
+      const r = el.getBoundingClientRect();
+      return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top, width: r.width, height: r.height };
+    }
+
+    // pods: [{pod, angle}], 角度为弧度（屏幕坐标，-90° 为正上方）
+    // 返回每个座位的调试信息
+    const INFO_CLASSES = ['info-below', 'info-left', 'info-right', 'info-left-low', 'info-right-low', 'info-high', 'info-above-left', 'info-above-right', 'info-higher', 'info-below-far', 'info-left-high', 'info-right-high'];
+
+    function placeSeatsOutsideTable(g, pods) {
+      const area = document.querySelector('.table-area');
+      const origin = area.getBoundingClientRect();
+      const placed = [];
+      const table = document.getElementById('roundTable');
+      const tRect = table ? relRect(table, origin) : null;
+      const ell = tRect ? {
+        cx: (tRect.left + tRect.right) / 2,
+        cy: (tRect.top + tRect.bottom) / 2,
+        rx: tRect.width / 2 + g.thick * 0.45,
+        ry: tRect.height / 2 + g.thick * 0.45
+      } : null;
+      const outsideEllipse = (x, y, pad = 0) => {
+        if (!ell) return true;
+        const dx = (x - ell.cx) / (ell.rx + pad);
+        const dy = (y - ell.cy) / (ell.ry + pad);
+        return dx * dx + dy * dy >= 1;
+      };
+
+      pods.forEach(({ pod, angle }) => {
+        const fig = pod.querySelector('.avatar-wrap');
+        const fw = fig ? fig.offsetWidth : 80;
+        const fh = fig ? fig.offsetHeight : 80;
+        const c = Math.cos(angle), sn = Math.sin(angle);
+        const podW = pod.offsetWidth;
+        const half = Math.max(podW, fw) / 2;
+        // 沿角度向外找位置：人物靠近桌子一侧的下半身轮廓要落在桌沿之外，
+        // 只让最底下一点被桌沿压住，形成坐在桌边的遮挡感
+        let d = 0;
+        for (let step = 0; step < 900; step++) {
+          d = step * 1.5;
+          const x = g.cx + c * d;
+          const y = g.cy + sn * d;
+          const sink = fh * 0.07;
+          const samples = [
+            [x - fw * 0.36, y - fh * 0.30 + sink],
+            [x + fw * 0.36, y - fh * 0.30 + sink],
+            [x - fw * 0.30, y - fh * 0.02 + sink],
+            [x + fw * 0.30, y - fh * 0.02 + sink],
+            [x, y - fh * 0.02 + sink]
+          ];
+          if (samples.every(([sx, sy]) => outsideEllipse(sx, sy))) break;
+        }
+        let x = g.cx + c * d;
+        let y = g.cy + sn * d;
+        x = Math.max(half + 3, Math.min(g.areaW - half - 3, x));
+        pod.style.left = `${x.toFixed(1)}px`;
+        pod.style.top = `${y.toFixed(1)}px`;
+        pod.style.zIndex = sn > 0.45 ? '5' : '2';
+        pod.classList.remove(...INFO_CLASSES);
+        placed.push({ pod, angle, x, y, fw, fh, c, sn });
+      });
+
+      const obstacles = [];
+      if (ell) obstacles.push({ kind: 'ellipse', ...ell });
+      const box = document.getElementById('lastPlayBox');
+      if (box) [...box.children].forEach(ch => obstacles.push({ kind: 'rect', ...relRect(ch, origin) }));
+      const hint = document.getElementById('selectionHint');
+      const hintVisible = hint && hint.offsetParent !== null && getComputedStyle(hint).display !== 'none' && hint.getBoundingClientRect().height > 0;
+      const hintTop = hintVisible ? relRect(hint, origin).top : g.bottomTop;
+      const figs = placed.map(p => ({ pod: p.pod, r: relRect(p.pod.querySelector('.avatar-wrap'), origin) }));
+
+      const hitsObstacle = (r, selfPod) => {
+        if (r.top < 2 || r.left < 2 || r.right > g.areaW - 2) return true;
+        if (r.bottom > hintTop - 2) return true;
+        for (const o of obstacles) {
+          if (o.kind === 'rect') {
+            if (rectsOverlap(r, o, 3)) return true;
+          } else {
+            const nx = Math.max(r.left, Math.min(o.cx, r.right));
+            const ny = Math.max(r.top, Math.min(o.cy, r.bottom));
+            const dx = (nx - o.cx) / o.rx, dy = (ny - o.cy) / o.ry;
+            if (dx * dx + dy * dy < 1) return true;
+          }
+        }
+        for (const f of figs) {
+          if (f.pod === selfPod) continue;
+          if (rectsOverlap(r, f.r, 1)) return true;
+        }
+        return false;
+      };
+
+      const chosen = [];
+      placed.forEach((p) => {
+        const info = p.pod.querySelector('.seat-info');
+        if (!info) return;
+        const outward = p.c < -0.05 ? 'info-left' : 'info-right';
+        const inward = outward === 'info-left' ? 'info-right' : 'info-left';
+        const narrowUi = document.documentElement.classList.contains('narrow-screen');
+        const prefs = p.sn > 0.3
+          ? ['info-below', outward + '-low', inward + '-low', outward, inward, ''].concat(narrowUi ? ['info-below-far', outward + '-high', inward + '-high', 'info-high'] : [])
+          : ['', 'info-high', outward, inward, 'info-above-' + outward.slice(5), 'info-above-' + inward.slice(5), outward + '-low', inward + '-low', 'info-below'].concat(narrowUi ? [outward + '-high', inward + '-high', 'info-higher', 'info-below-far'] : []);
+        let pick = null;
+        for (const cls of prefs) {
+          p.pod.classList.remove(...INFO_CLASSES);
+          if (cls) p.pod.classList.add(cls);
+          const r = relRect(info, origin);
+          const bad = hitsObstacle(r, p.pod) || chosen.some(o => rectsOverlap(r, o, 2));
+          if (!bad) { pick = cls; break; }
+        }
+        if (pick === null) {
+          // 都不理想时：逐个候选打分，选遮挡最少的位置（压住别人脸部/超出屏幕/压住提示条的代价最高）
+          let best = null, bestScore = Infinity;
+          for (const cls of prefs) {
+            p.pod.classList.remove(...INFO_CLASSES);
+            if (cls) p.pod.classList.add(cls);
+            const r = relRect(info, origin);
+            let score = 0;
+            const area2 = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+            if (r.top < 2) score += 4000 + (2 - r.top) * 50;
+            if (r.left < 2) score += 4000 + (2 - r.left) * 50;
+            if (r.right > g.areaW - 2) score += 4000 + (r.right - g.areaW + 2) * 50;
+            if (r.bottom > hintTop - 2) score += 3000 + (r.bottom - hintTop + 2) * 40;
+            for (const o of obstacles) {
+              if (o.kind === 'rect') score += area2(r, o) * 0.6;
+              else {
+                const nx = Math.max(r.left, Math.min(o.cx, r.right));
+                const ny = Math.max(r.top, Math.min(o.cy, r.bottom));
+                const dx = (nx - o.cx) / o.rx, dy = (ny - o.cy) / o.ry;
+                if (dx * dx + dy * dy < 1) score += r.width * r.height * 0.15;
+              }
+            }
+            for (const f of figs) {
+              if (f.pod === p.pod) continue;
+              const head = { left: f.r.left, right: f.r.right, top: f.r.top, bottom: f.r.top + f.r.height * 0.62 };
+              score += area2(r, f.r) * 1.2 + area2(r, head) * 3;
+            }
+            for (const o of chosen) score += area2(r, o) * 2;
+            score += prefs.indexOf(cls) * 5;
+            if (score < bestScore) { bestScore = score; best = cls; }
+          }
+          pick = best;
+        }
+        p.pod.classList.remove(...INFO_CLASSES);
+        if (pick) p.pod.classList.add(pick);
+        chosen.push(relRect(info, origin));
+        info.style.zIndex = '6';
+      });
+      separateSeatTags(origin, g, placed);
+      return placed;
+    }
+
+    // 标签之间仍有重叠时（例如横屏 9 人后排两个座位的标签都落在桌子上沿），
+    // 把其中一个标签左右平移一点，直到互不重叠且不压住人物、不出屏幕
+    function separateSeatTags(origin, g, placed) {
+      const infos = placed.map(p => p.pod.querySelector('.seat-info')).filter(Boolean);
+      infos.forEach(i => { i.style.marginLeft = ''; });
+      const figs = placed.map(p => p.pod.querySelector('.avatar-wrap')).filter(Boolean);
+      const box = document.getElementById('lastPlayBox');
+      const boxKids = box ? [...box.children] : [];
+      const shiftOf = (i) => parseFloat(i.style.marginLeft) || 0;
+      const ok = (info, dx) => {
+        const r = relRect(info, origin);
+        const t = { left: r.left + dx, right: r.right + dx, top: r.top, bottom: r.bottom };
+        if (t.left < 2 || t.right > g.areaW - 2) return false;
+        for (const o of infos) {
+          if (o === info) continue;
+          if (rectsOverlap(t, relRect(o, origin), 2)) return false;
+        }
+        const pod = info.parentElement;
+        for (const f of figs) {
+          if (f.parentElement === pod) continue;
+          if (rectsOverlap(t, relRect(f, origin), 1)) return false;
+        }
+        return true;
+      };
+      for (let iter = 0; iter < 6; iter++) {
+        let changed = false;
+        for (let a = 0; a < infos.length; a++) {
+          for (let b = a + 1; b < infos.length; b++) {
+            const ra = relRect(infos[a], origin);
+            const rb = relRect(infos[b], origin);
+            if (!rectsOverlap(ra, rb, 1)) continue;
+            const leftFirst = (ra.left + ra.right) <= (rb.left + rb.right);
+            const L = leftFirst ? infos[a] : infos[b];
+            const Rr = leftFirst ? infos[b] : infos[a];
+            const rl = relRect(L, origin);
+            const rr = relRect(Rr, origin);
+            const need = Math.ceil(Math.min(rl.right, rr.right) - Math.max(rl.left, rr.left)) + 4;
+            let done = false;
+            for (const d of [need, need + 6, need + 12]) {
+              if (ok(L, -d) && ok(Rr, d)) {
+                L.style.marginLeft = (shiftOf(L) - d) + 'px';
+                Rr.style.marginLeft = (shiftOf(Rr) + d) + 'px';
+                done = true; break;
+              }
+            }
+            if (!done) {
+              for (const d of [need, need + 6, need + 12, need + 20]) {
+                if (ok(L, -d)) { L.style.marginLeft = (shiftOf(L) - d) + 'px'; done = true; break; }
+                if (ok(Rr, d)) { Rr.style.marginLeft = (shiftOf(Rr) + d) + 'px'; done = true; break; }
+              }
+            }
+            if (done) changed = true;
+                      }
+        }
+        if (!changed) break;
+      }
     }
 
     // ==================== AI 人形头像 ====================
@@ -2283,7 +3449,7 @@
         state.players.push({
           id: i,
           name: seatName(i),
-          avatar: i === 0 ? '😎' : aiAvatarSvg(i),
+          avatar: i === 0 ? '😎' : char3dSvg(i, false),
           isHuman: i === 0,
           hand: [],
           hasSwapped: false,
@@ -2378,6 +3544,13 @@
       if (yes) state.lastChargerId = player.id;
       playTone(yes ? 640 : 300, 0.08);
       showToast(yes ? `${player.isHuman ? '你' : player.name}：冲` : `${player.isHuman ? '你' : player.name}：不冲`, 800);
+      if (yes) {
+        // 前面有人冲，后面就不能再冲了：问冲到此为止，这个冲的人独打
+        clearTimeout(state.turnTimer);
+        state.chargeTurnIndex = state.playerCount;
+        finishCharge();
+        return;
+      }
       state.chargeTurnIndex += 1;
       processChargeTurn();
     }
@@ -2625,8 +3798,26 @@
       processBiddingTurn();
     }
 
+    // 没人冲、要牌一轮结束后：只有 1 人换牌要牌，其余都不要，则要牌方直接赢，不进入出牌。
+    function finishSingleWantWin(soloId) {
+      state.soloPlayerId = soloId;
+      state.lastPlay = null;
+      state.passCount = 0;
+      state.selectedCardIds.clear();
+      clearTimeout(state.turnTimer);
+      const name = state.players[soloId].name;
+      document.getElementById('phaseBanner').textContent = `只有【${name}】要牌，要牌方直接获胜`;
+      handleGameOver(state.players[soloId], true);
+    }
+
     function finalizeBidding() {
+      // 只有 1 人要牌、其余都不要：要牌方直接赢。
       // 最后一个换牌要牌的人独打；若全场都不要，则首个叫牌者强制独打
+      const wanters = state.players.filter(p => p.bidStatus === 'WANT');
+      if (!state.anyoneCharged && wanters.length === 1) {
+        finishSingleWantWin(wanters[0].id);
+        return;
+      }
       if (state.lastBidderId === null) {
         startPlayingAsSolo(
           state.firstCallerId,
@@ -3113,11 +4304,11 @@
       return { unit: stake.unit, reason: stake.reason, deltas };
     }
 
-    function handleGameOver(winner) {
+    function handleGameOver(winner, singleWant = false) {
       state.phase = 'GAMEOVER';
       state.lastSoloWinnerId = state.soloPlayerId; // 下一局由本局的独打方最先叫牌
 
-      const isSoloWin = (winner.id === state.soloPlayerId);
+      const isSoloWin = singleWant ? true : (winner.id === state.soloPlayerId);
       const isHumanSolo = (state.soloPlayerId === 0);
       const isHumanWin = isSoloWin ? isHumanSolo : !isHumanSolo;
       const board = scoreDeltas(isSoloWin);
@@ -3126,7 +4317,9 @@
       document.getElementById('resultEmoji').textContent = isHumanWin ? '🏆' : '💔';
       document.getElementById('resultTitle').textContent = isHumanWin ? '恭喜获胜！' : '惜败一局';
       document.getElementById('resultDesc').innerHTML = (isSoloWin
-        ? `独打方 <b>【${escText(winner.name)}】</b> 率先出完，赢下这一局。`
+        ? (singleWant
+          ? `没人冲，只有 <b>【${escText(state.players[state.soloPlayerId].name)}】</b> 换牌要牌，其他人都不要，要牌方直接获胜。`
+          : `独打方 <b>【${escText(winner.name)}】</b> 率先出完，赢下这一局。`)
         : `【${escText(winner.name)}】率先走完，独打方【${escText(state.players[state.soloPlayerId].name)}】输掉。`)
         + `<br><span style="font-size:12px;color:#fde047;">下一局仍由【${escText(state.players[state.soloPlayerId].name)}】先问冲</span>`
         + `<br><br><b>${escText(board.reason)}</b><br>${lines}<br><span id="scoreSaveNote">正在记下积分...</span>`;
@@ -3166,6 +4359,19 @@
       updateSelectionHintAndButtons();
     }
 
+    function seatPlateHtml(p, roleHtml, countBadgeHtml, statusTag, firstTag) {
+      return `
+          <div class="seat-plate">
+            <div class="plate-line">
+              ${roleHtml}
+              ${p.isHuman ? '' : '<span class="ai-tag">AI</span>'}
+              <span class="player-name"><span>${p.name}</span>${firstTag}</span>
+              ${countBadgeHtml}
+            </div>
+            ${statusTag ? `<div class="plate-status">${statusTag}</div>` : ''}
+          </div>`;
+    }
+
     function renderOpponents() {
       const row = document.getElementById('opponentsRow');
       row.innerHTML = '';
@@ -3173,38 +4379,28 @@
       const order = [];
       for (let i = state.playerCount - 1; i >= 1; i--) order.push(i);
 
-      // 把对手按屏幕角度围坐在圆桌外侧
+      // 对手围坐在圆桌外侧
       const m = order.length;
       const area = row.parentElement;
-      const areaW = area ? area.clientWidth : window.innerWidth;
-      const areaH = area ? area.clientHeight : window.innerHeight;
+      const g = tableGeom(area);
       const dense = state.playerCount >= 6;
-      const compact = areaH < 600;
+      const compact = g.compact;
       const mini = compact && state.playerCount >= 8;
-      row.className = 'opponents-row'
+      row.className = 'opponents-row seats3d'
         + (dense ? ' dense' : '')
         + (state.playerCount >= 8 ? ' many' : '')
         + (compact ? ' compact' : '')
-        + (mini ? ' mini' : '');
-      const podW = mini ? 48 : compact ? 60 : dense ? 78 : 108;
-      const avatarR = mini ? 12 : compact ? 14 : dense ? 18 : 22;
-      const tableW = Math.min(areaW * 0.84, 780);
-      const tableRx = tableW / 2;
-      const tableRy = tableRx * Math.cos(42 * Math.PI / 180);
-      const edgeHalf = compact ? (mini ? 26 : 54) : podW / 2;
-      const ringRx = Math.max(60, Math.min(tableRx, areaW / 2 - edgeHalf - 4));
-      const narrow = areaW <= 720;
+        + (mini ? ' mini' : '')
+        + (m >= 5 ? ' crowded' : '');
       let span = 0;
       if (m <= 1) span = 0;
-      else if (m === 2) span = 100;
-      else if (m === 3) span = 150;
-      else if (compact) span = m === 4 ? 165 : 170;
-      else if (m === 4) span = 170;
-      else if (m === 5) span = narrow ? 200 : 190;
-      else if (m === 6) span = narrow ? 230 : 215;
-      else if (m === 7) span = narrow ? 250 : 230;
-      else if (m >= 8) span = narrow ? 270 : 240;
-      const centerY = areaH * 0.43;
+      else if (m === 2) span = 150;
+      else if (m === 3) span = 170;
+      else if (m === 4) span = 200;
+      else if (m === 5) span = 220;
+      else if (m === 6) span = 236;
+      else if (m === 7) span = 250;
+      else span = 262;
       const seated = [];
 
       order.forEach((pid, idx) => {
@@ -3222,7 +4418,6 @@
             : `<span class="role-badge role-ally">联合</span>`;
         }
 
-        // 二选一开关：COUNT 显示剩余张数角标；OPEN 显示明牌条且隐藏角标张数
         const countBadgeHtml = state.viewMode === 'COUNT'
           ? `<span class="card-count-badge">${p.hand.length}</span>`
           : '';
@@ -3244,61 +4439,27 @@
           statusTag = `<span style="color:#fca5a5;font-size:11px;">不出</span>`;
         }
 
+        const firstTag = p.id === state.firstCallerId ? '<span class="first-tag">先叫</span>' : '';
         const pod = document.createElement('div');
         pod.className = `player-pod ${isTurn ? 'active-turn' : ''}`;
         pod.innerHTML = `
+          <div class="seat-info">
+            ${openCardsHtml}
+            ${seatPlateHtml(p, roleHtml, countBadgeHtml, statusTag, firstTag)}
+          </div>
           <div class="avatar-wrap">
-            ${roleHtml}
-            ${p.isHuman ? '' : '<span class="ai-tag">AI</span>'}
-            <div class="avatar-portrait">${p.isHuman ? `<span class="avatar-emoji">${p.avatar}</span>` : p.avatar}</div>
-            ${countBadgeHtml}
+            <div class="avatar-portrait">${p.avatar}</div>
           </div>
-          <div class="player-name">
-            <span>${p.name}</span>
-            ${p.id === state.firstCallerId ? '<span class="first-tag">先叫</span>' : ''}
-          </div>
-          ${statusTag}
-          ${openCardsHtml}
         `;
         row.appendChild(pod);
         seated.push({ pod, idx });
       });
 
-      const angles = seated.map(({ idx }) => (270 - span / 2 + (m > 1 ? idx * span / (m - 1) : 0)) * Math.PI / 180);
-      const sizes = seated.map(({ pod }) => ({ w: pod.offsetWidth, h: pod.offsetHeight }));
-
-      // 先找一个能避免相邻座位重叠的纵向半径
-      let neededRy = 0;
-      for (let i = 0; i < seated.length; i++) {
-        for (let j = i + 1; j < seated.length; j++) {
-          const dx = Math.abs(Math.cos(angles[i]) - Math.cos(angles[j])) * ringRx;
-          if (dx >= (sizes[i].w + sizes[j].w) / 2 - 0.5) continue;
-          const ds = Math.abs(Math.sin(angles[i]) - Math.sin(angles[j]));
-          if (ds < 1e-4) continue;
-          neededRy = Math.max(neededRy, Math.max(sizes[i].h, sizes[j].h) / ds);
-        }
-      }
-
-      // 再按顶部信息条和底部操作区限制纵向半径
-      const bottomZone = document.querySelector('.player-bottom-zone');
-      const areaRect = area ? area.getBoundingClientRect() : { top: 0 };
-      const bottomTop = bottomZone ? bottomZone.getBoundingClientRect().top - areaRect.top : areaH;
-      let ringRy = Math.max(Math.min(tableRy * 1.04, centerY - avatarR - 4), neededRy);
-      seated.forEach((item, i) => {
-        const sinA = Math.sin(angles[i]);
-        const h = sizes[i].h;
-        if (sinA < -1e-4) {
-          ringRy = Math.min(ringRy, (centerY - avatarR - 4) / (-sinA));
-        } else if (sinA > 1e-4) {
-          ringRy = Math.min(ringRy, (bottomTop - 6 - centerY + avatarR - h) / sinA);
-        }
-      });
-      ringRy = Math.max(24, ringRy);
-
-      seated.forEach(({ pod }, i) => {
-        pod.style.left = `calc(50% + ${(Math.cos(angles[i]) * ringRx).toFixed(2)}px)`;
-        pod.style.top = `calc(43% + ${(Math.sin(angles[i]) * ringRy).toFixed(2)}px)`;
-      });
+      const pods = seated.map(({ pod, idx }) => ({
+        pod,
+        angle: (270 - span / 2 + (m > 1 ? idx * span / (m - 1) : 0)) * Math.PI / 180
+      }));
+      placeSeatsOutsideTable(g, pods);
     }
 
     function renderCenterTable() {
@@ -3306,7 +4467,7 @@
       if (state.phase === 'CHARGE') {
         const chargers = state.players.filter(p => p.charged).map(p => p.name);
         box.innerHTML = `
-          <div class="last-play-meta">先问冲。有人冲就直接由喊冲的人独打，不再要牌。已冲：<b style="color:#fff;">${chargers.length ? chargers.join('、') : '还没有'}</b></div>
+          <div class="last-play-meta">先问冲，轮着来。有人冲就到此为止，后面的人不再冲，由冲的人独打，不再要牌。已冲：<b style="color:#fff;">${chargers.length ? chargers.join('、') : '还没有'}</b></div>
         `;
         return;
       }
@@ -3363,8 +4524,8 @@
       container.innerHTML = '';
       const count = me.hand.length;
       // 根据屏幕宽度动态计算重叠间距
-      const maxWidth = Math.min(window.innerWidth - 24, 680);
-      const cardW = 56;
+      const maxWidth = Math.min(window.innerWidth - 24, 680, Math.max(160, container.clientWidth - 28));
+      const cardW = 56 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--card-scale")) || 1);
       const overlap = count > 1 ? Math.min(34, Math.max(18, Math.floor((maxWidth - cardW) / (count - 1)))) : 0;
 
       me.hand.forEach((card, idx) => {
@@ -3574,6 +4735,92 @@
       document.getElementById('userBadge').style.display = 'none';
     }
 
+
+    // ==================== 横屏 / 竖屏 ====================
+    // 浏览器（尤其是 iPhone Safari）常常不允许网页锁定方向；锁定失败时只提示用户手动旋转，不做 CSS 旋转。
+    let orientLockedByPage = false;
+
+    function isLandscapeView() {
+      return window.innerWidth > window.innerHeight;
+    }
+
+    function isPhoneLike() {
+      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      const touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+      return (coarse || touch) && Math.min(screen.width || innerWidth, screen.height || innerHeight) <= 1024;
+    }
+
+    function paintOrientButtons() {
+      const land = isLandscapeView();
+      const label = land ? '📱 竖屏' : '📱 横屏';
+      const top = document.getElementById('orientBtn');
+      if (top) top.innerHTML = '<span class="orient-ico">📱</span> ' + (land ? '竖屏' : '横屏');
+      document.querySelectorAll('.orient-lobby-btn').forEach(b => { b.textContent = label; });
+    }
+
+    async function enterLandscape() {
+      const root = document.documentElement;
+      try {
+        if (!document.fullscreenElement && root.requestFullscreen) {
+          await root.requestFullscreen({ navigationUI: 'hide' });
+        }
+      } catch (e) { /* 全屏失败也继续尝试锁定方向 */ }
+      try {
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          await screen.orientation.lock('landscape');
+          orientLockedByPage = true;
+          return true;
+        }
+      } catch (e) { /* 浏览器拒绝锁定 */ }
+      return isLandscapeView();
+    }
+
+    async function leaveLandscape() {
+      try {
+        if (screen.orientation && typeof screen.orientation.unlock === 'function') screen.orientation.unlock();
+      } catch (e) {}
+      orientLockedByPage = false;
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen();
+      } catch (e) {}
+      try {
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          await screen.orientation.lock('portrait');
+          return true;
+        }
+      } catch (e) {}
+      return !isLandscapeView();
+    }
+
+    async function toggleOrientation() {
+      if (!isLandscapeView()) {
+        const ok = await enterLandscape();
+        if (!ok) showToast('这个浏览器不能自动横屏，请把手机横过来', 2600);
+      } else {
+        const ok = await leaveLandscape();
+        if (!ok) showToast(isPhoneLike() ? '已取消横屏锁定，手机仍横着时请把手机竖过来' : '已退出全屏 / 取消横屏锁定', 2200);
+      }
+      setTimeout(paintOrientButtons, 300);
+    }
+
+    // 登录后：手机还是竖屏时，有用户操作（手动登录的点击）就试着锁定横屏；
+    // 自动登录没有用户操作，浏览器会拒绝，这时只提示。
+    async function afterLoginOrientation() {
+      if (!isPhoneLike() || isLandscapeView()) return;
+      const gesture = Boolean(navigator.userActivation && navigator.userActivation.isActive);
+      if (gesture) {
+        const ok = await enterLandscape();
+        paintOrientButtons();
+        if (ok) return;
+      }
+      setTimeout(() => {
+        if (!isLandscapeView()) showToast('手机竖屏：可点「📱 横屏」，或直接把手机横过来', 3200);
+      }, 400);
+    }
+
+    window.addEventListener('resize', () => setTimeout(paintOrientButtons, 150));
+    window.addEventListener('orientationchange', () => setTimeout(paintOrientButtons, 300));
+
     function showLobby() {
       document.getElementById('authScreen').classList.remove('show');
       document.getElementById('homeScreen').classList.remove('show');
@@ -3639,6 +4886,7 @@
         state.points = data.points;
         setAuthError('');
         showLobby();
+        afterLoginOrientation();
       } catch (err) {
         setAuthError(err.message || '登录失败');
       } finally {
@@ -3687,6 +4935,7 @@
           if (event.key === 'Enter') submitAuth();
         });
       }
+      paintOrientButtons();
       bindAuthTap(document.getElementById('authSubmit'), submitAuth);
       bindAuthTap(document.getElementById('authSwitch'), toggleAuthMode);
       if (location.protocol === 'file:') {
@@ -3698,6 +4947,7 @@
         state.authName = data.name;
         state.points = data.points;
         showLobby();
+        afterLoginOrientation();
       }).catch(() => showAuth());
     });
     // ==================== 斗地主 ====================
@@ -4094,7 +5344,7 @@
       ddz.players = [0, 1, 2].map(i => ({
         id: i,
         name: i === 0 ? (state.authName || '我') : `AI人形${i}`,
-        avatar: i === 0 ? '😎' : aiAvatarSvg(i),
+        avatar: i === 0 ? '😎' : char3dSvg(i, false),
         isHuman: i === 0,
         hand: [],
         bid: null,
@@ -4428,16 +5678,16 @@
       row.innerHTML = '';
       const order = [2, 1];
       const area = row.parentElement;
-      const areaW = area ? area.clientWidth : window.innerWidth;
-      const areaH = area ? area.clientHeight : window.innerHeight;
-      row.className = 'opponents-row';
+      const g = tableGeom(area);
+      row.className = 'opponents-row seats3d' + (g.compact ? ' compact' : '');
       const seated = [];
       order.forEach((pid, idx) => {
         const p = ddz.players[pid];
         const isTurn = (ddz.phase === 'BID' && ddz.bidTurn === pid) || (ddz.phase === 'PLAYING' && ddz.currentTurnId === pid);
+        const isLandlord = ddz.landlordId !== null && pid === ddz.landlordId;
         let roleHtml = '';
         if (ddz.landlordId !== null) {
-          roleHtml = pid === ddz.landlordId
+          roleHtml = isLandlord
             ? '<span class="role-badge role-solo">地主</span>'
             : '<span class="role-badge role-ally">农民</span>';
         }
@@ -4455,28 +5705,22 @@
           statusTag = '<span style="color:#fca5a5;font-size:11px;">不出</span>';
         }
         const pod = document.createElement('div');
-        pod.className = `player-pod ${isTurn ? 'active-turn' : ''}`;
+        pod.className = `player-pod ${isTurn ? 'active-turn' : ''} ${isLandlord ? 'is-landlord' : ''}`;
         pod.innerHTML = `
-          <div class="avatar-wrap">
-            ${roleHtml}
-            <span class="ai-tag">AI</span>
-            <div class="avatar-portrait">${p.avatar}</div>
-            ${countBadgeHtml}
+          <div class="seat-info">
+            ${openCardsHtml}
+            ${seatPlateHtml(p, roleHtml, countBadgeHtml, statusTag, '')}
           </div>
-          <div class="player-name"><span>${p.name}</span></div>
-          ${statusTag}
-          ${openCardsHtml}
+          <div class="avatar-wrap">
+            <div class="avatar-portrait">${char3dSvg(pid, isLandlord)}</div>
+          </div>
         `;
         row.appendChild(pod);
         seated.push({ pod, idx });
       });
-      const ringRx = Math.max(80, Math.min(areaW * 0.32, 280));
-      const centerY = areaH * 0.42;
-      seated.forEach(({ pod }, i) => {
-        const x = i === 0 ? ringRx : -ringRx;
-        pod.style.left = `calc(50% + ${x.toFixed(2)}px)`;
-        pod.style.top = `${centerY.toFixed(2)}px`;
-      });
+      // 左右两位坐在圆桌两侧偏上
+      const angs = [205, 335];
+      placeSeatsOutsideTable(g, seated.map(({ pod, idx }) => ({ pod, angle: angs[idx] * Math.PI / 180 })));
     }
 
     function ddzBottomHtml() {
@@ -4528,8 +5772,8 @@
       if (!me) return;
       container.innerHTML = '';
       const count = me.hand.length;
-      const maxWidth = Math.min(window.innerWidth - 24, 760);
-      const cardW = 56;
+      const maxWidth = Math.min(window.innerWidth - 24, 760, Math.max(160, container.clientWidth - 28));
+      const cardW = 56 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--card-scale")) || 1);
       const overlap = count > 1 ? Math.min(36, Math.max(16, Math.floor((maxWidth - cardW) / (count - 1)))) : 0;
       me.hand.forEach((card, idx) => {
         const el = document.createElement('div');
