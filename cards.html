@@ -3700,6 +3700,1024 @@
         showLobby();
       }).catch(() => showAuth());
     });
+    // ==================== 斗地主 ====================
+    const ddz = {
+      active: false,
+      roundNumber: 1,
+      players: [],
+      phase: 'BID',
+      bottom: [],
+      bottomShown: false,
+      bidStart: 0,
+      bidTurn: 0,
+      bidCount: 0,
+      highBid: 0,
+      highBidder: null,
+      landlordId: null,
+      currentTurnId: 0,
+      lastPlay: null,
+      passCount: 0,
+      bombs: 0,
+      plays: [0, 0, 0],
+      roundKey: '',
+      scorePosted: false,
+      hintSig: '',
+      hintCursor: -1,
+      hintTotal: 0,
+      hintShown: false,
+      timer: null
+    };
+
+    const DDZ_RULES_HTML = `
+      <ul class="rule-list">
+        <li><span class="rule-highlight">人数和牌</span>：三人，你和两个 AI 人形。一副 54 张，含大小王。每人 17 张，留 3 张底牌。</li>
+        <li><span class="rule-highlight">点数</span>：从小到大是 3、4、5、6、7、8、9、10、J、Q、K、A、2、小王、大王。</li>
+        <li><span class="rule-highlight">叫分</span>：轮流叫 1 分、2 分、3 分，或者不叫。后叫的必须比前面高。有人叫 3 分就直接当地主。三家都不叫就重新发牌。地主拿到底牌，并先出牌。</li>
+        <li><span class="rule-highlight">牌型</span>：单张、对子、三张、三带一、三带一对、顺子（至少 5 张，不能带 2 和王）、连对（至少 3 对）、飞机、飞机带单、飞机带对、四带二、四带两对、炸弹、王炸。</li>
+        <li><span class="rule-highlight">大小</span>：同牌型、同张数，点数大的压小的。炸弹可以压除王炸以外的牌。王炸最大。炸弹之间比点数。</li>
+        <li><span class="rule-highlight">胜负</span>：地主先出完，地主赢。任一农民先出完，农民赢。</li>
+        <li><span class="rule-highlight">积分</span>：底分就是叫的分数。每个炸弹或王炸翻倍。春天或反春再翻倍。地主赢，地主得两倍，两个农民各扣一份。农民赢则反过来。分数记在登录账号上。</li>
+      </ul>`;
+
+    function ddzBuildDeck() {
+      const ranks = [
+        { label: '3', val: 3, seq: 1 },
+        { label: '4', val: 4, seq: 2 },
+        { label: '5', val: 5, seq: 3 },
+        { label: '6', val: 6, seq: 4 },
+        { label: '7', val: 7, seq: 5 },
+        { label: '8', val: 8, seq: 6 },
+        { label: '9', val: 9, seq: 7 },
+        { label: '10', val: 10, seq: 8 },
+        { label: 'J', val: 11, seq: 9 },
+        { label: 'Q', val: 12, seq: 10 },
+        { label: 'K', val: 13, seq: 11 },
+        { label: 'A', val: 14, seq: 12 },
+        { label: '2', val: 15, seq: 13 }
+      ];
+      const deck = [];
+      for (const r of ranks) {
+        for (const s of SUITS) {
+          deck.push({
+            id: `D_${s.key}_${r.label}`,
+            suit: s.key,
+            suitSymbol: s.symbol,
+            color: s.color,
+            rank: r.label,
+            val: r.val,
+            seq: r.seq
+          });
+        }
+      }
+      deck.push({ id: 'D_SJ', suit: 'JOKER', suitSymbol: '', color: 'black', rank: '小王', val: 16, seq: 14 });
+      deck.push({ id: 'D_BJ', suit: 'JOKER', suitSymbol: '', color: 'red', rank: '大王', val: 17, seq: 15 });
+      return deck;
+    }
+
+    function ddzSort(cards) {
+      const suitOrder = { S: 4, H: 3, C: 2, D: 1, JOKER: 5 };
+      return [...cards].sort((a, b) => {
+        if (b.val !== a.val) return b.val - a.val;
+        return (suitOrder[b.suit] || 0) - (suitOrder[a.suit] || 0);
+      });
+    }
+
+    function ddzGroups(cards) {
+      const map = new Map();
+      cards.forEach(c => {
+        if (!map.has(c.val)) map.set(c.val, []);
+        map.get(c.val).push(c);
+      });
+      return [...map.values()].map(list => ({
+        val: list[0].val,
+        seq: list[0].seq,
+        rank: list[0].rank,
+        n: list.length,
+        list
+      })).sort((a, b) => a.val - b.val);
+    }
+
+    function ddzConsecutive(groups) {
+      if (!groups.length) return false;
+      if (groups.some(g => g.val >= 15)) return false;
+      for (let i = 1; i < groups.length; i++) {
+        if (groups[i].seq - groups[i - 1].seq !== 1) return false;
+      }
+      return true;
+    }
+
+    function ddzCombo(type, mainVal, length, label) {
+      return { type, mainVal, length, label };
+    }
+
+    function analyzeDdz(cards) {
+      if (!cards || !cards.length) return null;
+      const n = cards.length;
+      const groups = ddzGroups(cards);
+      const jokers = cards.filter(c => c.val >= 16);
+
+      if (n === 2 && groups.length === 2 && cards.every(c => c.val >= 16)) {
+        return ddzCombo('ROCKET', 17, 2, '王炸');
+      }
+      if (n === 1) return ddzCombo('SINGLE', cards[0].val, 1, `单张 ${cards[0].rank}`);
+      if (n === 2 && groups.length === 1 && groups[0].n === 2) {
+        return ddzCombo('PAIR', groups[0].val, 2, `对 ${groups[0].rank}`);
+      }
+      if (n === 3 && groups.length === 1 && groups[0].n === 3) {
+        return ddzCombo('TRIPLE', groups[0].val, 3, `三张 ${groups[0].rank}`);
+      }
+      if (n === 4 && groups.length === 1 && groups[0].n === 4) {
+        return ddzCombo('BOMB', groups[0].val, 4, `炸弹 ${groups[0].rank}`);
+      }
+
+      if (n === 4) {
+        const triple = groups.find(g => g.n === 3);
+        if (triple && groups.length === 2) {
+          return ddzCombo('TRIPLE_ONE', triple.val, 4, `三带一 ${triple.rank}`);
+        }
+      }
+      if (n === 5) {
+        const triple = groups.find(g => g.n === 3);
+        const pair = groups.find(g => g.n === 2);
+        if (triple && pair && groups.length === 2) {
+          return ddzCombo('TRIPLE_TWO', triple.val, 5, `三带一对 ${triple.rank}`);
+        }
+      }
+
+      if (n >= 5 && groups.length === n && groups.every(g => g.n === 1) && ddzConsecutive(groups)) {
+        return ddzCombo('STRAIGHT', groups[groups.length - 1].val, n, `${n}张顺子 ${groups[0].rank}~${groups[groups.length - 1].rank}`);
+      }
+      if (n >= 6 && n % 2 === 0 && groups.length === n / 2 && groups.every(g => g.n === 2) && groups.length >= 3 && ddzConsecutive(groups)) {
+        return ddzCombo('PAIR_STRAIGHT', groups[groups.length - 1].val, n, `连对 ${groups[0].rank}~${groups[groups.length - 1].rank}`);
+      }
+
+      const triples = groups.filter(g => g.n === 3).sort((a, b) => a.seq - b.seq);
+      if (triples.length >= 2 && ddzConsecutive(triples)) {
+        const planeLen = triples.length;
+        const tripleCards = planeLen * 3;
+        if (groups.every(g => g.n === 3) && n === tripleCards) {
+          return ddzCombo('PLANE', triples[triples.length - 1].val, n, `飞机 ${triples[0].rank}~${triples[triples.length - 1].rank}`);
+        }
+        if (n === tripleCards + planeLen) {
+          const wingCards = n - tripleCards;
+          const tripleVals = new Set(triples.map(g => g.val));
+          const wings = cards.filter(c => !tripleVals.has(c.val));
+          if (wings.length === wingCards) {
+            return ddzCombo('PLANE_ONE', triples[triples.length - 1].val, n, `飞机带单 ${triples[0].rank}~${triples[triples.length - 1].rank}`);
+          }
+        }
+        if (n === tripleCards + planeLen * 2) {
+          const tripleVals = new Set(triples.map(g => g.val));
+          const wingGroups = groups.filter(g => !tripleVals.has(g.val));
+          if (wingGroups.length === planeLen && wingGroups.every(g => g.n === 2)) {
+            return ddzCombo('PLANE_PAIR', triples[triples.length - 1].val, n, `飞机带对 ${triples[0].rank}~${triples[triples.length - 1].rank}`);
+          }
+        }
+      }
+
+      // 飞机的三张必须是连续的一段。上面只检查了所有三张是否连续，四张会被排除，因为炸弹不当飞机主体。
+      if (n === 6) {
+        const four = groups.find(g => g.n === 4);
+        if (four) {
+          const rest = cards.filter(c => c.val !== four.val);
+          if (rest.length === 2 && !rest.every(c => c.val >= 16)) {
+            return ddzCombo('FOUR_TWO', four.val, 6, `四带二 ${four.rank}`);
+          }
+          if (rest.length === 2 && rest.every(c => c.val >= 16)) {
+            return ddzCombo('FOUR_TWO', four.val, 6, `四带二 ${four.rank}`);
+          }
+        }
+      }
+      if (n === 8) {
+        const four = groups.find(g => g.n === 4);
+        if (four) {
+          const wingGroups = groups.filter(g => g.val !== four.val);
+          if (wingGroups.length === 2 && wingGroups.every(g => g.n === 2)) {
+            return ddzCombo('FOUR_TWO_PAIR', four.val, 8, `四带两对 ${four.rank}`);
+          }
+        }
+      }
+      return null;
+    }
+
+    function ddzCanBeat(candidate, target) {
+      if (!candidate) return false;
+      if (!target) return true;
+      if (candidate.type === 'ROCKET') return target.type !== 'ROCKET';
+      if (target.type === 'ROCKET') return false;
+      if (candidate.type === 'BOMB') {
+        if (target.type !== 'BOMB') return true;
+        return candidate.mainVal > target.mainVal;
+      }
+      if (target.type === 'BOMB') return false;
+      if (candidate.type !== target.type) return false;
+      if (candidate.length !== target.length) return false;
+      return candidate.mainVal > target.mainVal;
+    }
+
+    function ddzKey(cards) {
+      return cards.map(c => c.id).sort().join(',');
+    }
+
+    function ddzPushMove(moves, seen, cards) {
+      const combo = analyzeDdz(cards);
+      if (!combo) return;
+      const key = combo.type + ':' + ddzKey(cards);
+      if (seen.has(key)) return;
+      seen.add(key);
+      moves.push({ cards: ddzSort(cards), combo });
+    }
+
+    function ddzCombos(list, k) {
+      const out = [];
+      const cur = [];
+      function walk(start) {
+        if (cur.length === k) {
+          out.push(cur.slice());
+          return;
+        }
+        for (let i = start; i < list.length; i++) {
+          cur.push(list[i]);
+          walk(i + 1);
+          cur.pop();
+        }
+      }
+      walk(0);
+      return out;
+    }
+
+    function ddzFindMoves(hand, target) {
+      const moves = [];
+      const seen = new Set();
+      const groups = ddzGroups(hand);
+      const byVal = new Map(groups.map(g => [g.val, g]));
+
+      groups.forEach(g => {
+        ddzPushMove(moves, seen, [g.list[0]]);
+        if (g.n >= 2) ddzPushMove(moves, seen, g.list.slice(0, 2));
+        if (g.n >= 3) ddzPushMove(moves, seen, g.list.slice(0, 3));
+        if (g.n === 4) ddzPushMove(moves, seen, g.list.slice(0, 4));
+      });
+      const sj = hand.find(c => c.val === 16);
+      const bj = hand.find(c => c.val === 17);
+      if (sj && bj) ddzPushMove(moves, seen, [sj, bj]);
+
+      groups.filter(g => g.n >= 3).forEach(triple => {
+        hand.forEach(card => {
+          if (card.val === triple.val) return;
+          ddzPushMove(moves, seen, triple.list.slice(0, 3).concat([card]));
+        });
+        groups.forEach(pair => {
+          if (pair.val === triple.val || pair.n < 2) return;
+          ddzPushMove(moves, seen, triple.list.slice(0, 3).concat(pair.list.slice(0, 2)));
+        });
+      });
+
+      const straightRanks = groups.filter(g => g.val <= 14);
+      for (let len = 5; len <= straightRanks.length; len++) {
+        for (let i = 0; i <= straightRanks.length - len; i++) {
+          const slice = straightRanks.slice(i, i + len);
+          if (!ddzConsecutive(slice)) continue;
+          ddzPushMove(moves, seen, slice.map(g => g.list[0]));
+        }
+      }
+      const pairRanks = groups.filter(g => g.n >= 2 && g.val <= 14);
+      for (let len = 3; len <= pairRanks.length; len++) {
+        for (let i = 0; i <= pairRanks.length - len; i++) {
+          const slice = pairRanks.slice(i, i + len);
+          if (!ddzConsecutive(slice)) continue;
+          const cards = [];
+          slice.forEach(g => cards.push(...g.list.slice(0, 2)));
+          ddzPushMove(moves, seen, cards);
+        }
+      }
+      const tripleRanks = groups.filter(g => g.n >= 3 && g.val <= 14);
+      for (let len = 2; len <= tripleRanks.length; len++) {
+        for (let i = 0; i <= tripleRanks.length - len; i++) {
+          const slice = tripleRanks.slice(i, i + len);
+          if (!ddzConsecutive(slice)) continue;
+          const body = [];
+          slice.forEach(g => body.push(...g.list.slice(0, 3)));
+          ddzPushMove(moves, seen, body);
+          const bodyVals = new Set(slice.map(g => g.val));
+          const singlePool = hand.filter(c => !bodyVals.has(c.val));
+          ddzCombos(singlePool, len).forEach(wings => {
+            ddzPushMove(moves, seen, body.concat(wings));
+          });
+          const pairPool = groups.filter(g => g.n >= 2 && !bodyVals.has(g.val));
+          ddzCombos(pairPool, len).forEach(wings => {
+            const cards = body.slice();
+            wings.forEach(g => cards.push(...g.list.slice(0, 2)));
+            ddzPushMove(moves, seen, cards);
+          });
+        }
+      }
+
+      groups.filter(g => g.n === 4).forEach(four => {
+        const rest = hand.filter(c => c.val !== four.val);
+        ddzCombos(rest, 2).forEach(wings => {
+          ddzPushMove(moves, seen, four.list.concat(wings));
+        });
+        const pairPool = groups.filter(g => g.n >= 2 && g.val !== four.val);
+        ddzCombos(pairPool, 2).forEach(wings => {
+          const cards = four.list.slice();
+          wings.forEach(g => cards.push(...g.list.slice(0, 2)));
+          ddzPushMove(moves, seen, cards);
+        });
+      });
+
+      return moves.filter(m => ddzCanBeat(m.combo, target));
+    }
+
+    function ddzSortMoves(moves) {
+      return moves.slice().sort((a, b) => {
+        const ab = a.combo.type === 'BOMB' || a.combo.type === 'ROCKET' ? 1 : 0;
+        const bb = b.combo.type === 'BOMB' || b.combo.type === 'ROCKET' ? 1 : 0;
+        if (ab !== bb) return ab - bb;
+        if (a.combo.mainVal !== b.combo.mainVal) return a.combo.mainVal - b.combo.mainVal;
+        return b.cards.length - a.cards.length;
+      });
+    }
+
+    function ddzName(id) {
+      return ddz.players[id] ? ddz.players[id].name : '';
+    }
+
+    function ddzIsFarmer(id) {
+      return ddz.landlordId !== null && id !== ddz.landlordId;
+    }
+
+    function ddzSetTitle() {
+      const title = document.querySelector('.game-title span');
+      if (title) title.textContent = ddz.active ? '斗地主' : '泰和K包';
+      const countBtn = document.querySelector('.top-controls .icon-btn');
+      if (countBtn && countBtn.textContent.indexOf('人数') >= 0) {
+        countBtn.style.display = ddz.active ? 'none' : '';
+      }
+      const water = document.getElementById('deskWatermark');
+      if (water) water.textContent = ddz.active ? '斗地主 · 三人局' : '泰和K包 · 末位要牌独打';
+    }
+
+    function ddzClearTimer() {
+      clearTimeout(ddz.timer);
+      clearTimeout(state.turnTimer);
+    }
+
+    function openDoudizhu() {
+      if (!state.authName) {
+        showAuth();
+        return;
+      }
+      ddz.active = true;
+      ddz.roundNumber = 1;
+      document.getElementById('lobbyScreen').classList.remove('show');
+      document.getElementById('homeScreen').classList.remove('show');
+      ddzStartRound(true);
+    }
+
+    function ddzStartRound(resetAll) {
+      ddzClearTimer();
+      ddz.active = true;
+      document.getElementById('lobbyScreen').classList.remove('show');
+      document.getElementById('homeScreen').classList.remove('show');
+      document.getElementById('resultModal').classList.remove('show');
+      document.getElementById('swapModal').classList.remove('show');
+      const lobbyBtn = document.getElementById('lobbyBtn');
+      if (lobbyBtn) lobbyBtn.style.display = '';
+      ddzSetTitle();
+
+      if (resetAll) ddz.roundNumber = 1;
+      else ddz.roundNumber += 1;
+      document.getElementById('roundBadge').textContent = `第 ${ddz.roundNumber} 局`;
+
+      const deck = shuffle(ddzBuildDeck());
+      ddz.players = [0, 1, 2].map(i => ({
+        id: i,
+        name: i === 0 ? (state.authName || '我') : `AI人形${i}`,
+        avatar: i === 0 ? '😎' : aiAvatarSvg(i),
+        isHuman: i === 0,
+        hand: [],
+        bid: null,
+        lastAction: null
+      }));
+      ddz.bottom = deck.slice(51);
+      for (let i = 0; i < 51; i++) ddz.players[i % 3].hand.push(deck[i]);
+      ddz.players.forEach(p => { p.hand = ddzSort(p.hand); });
+
+      ddz.phase = 'BID';
+      ddz.bottomShown = false;
+      ddz.bidStart = Math.floor(Math.random() * 3);
+      ddz.bidTurn = ddz.bidStart;
+      ddz.bidCount = 0;
+      ddz.highBid = 0;
+      ddz.highBidder = null;
+      ddz.landlordId = null;
+      ddz.currentTurnId = 0;
+      ddz.lastPlay = null;
+      ddz.passCount = 0;
+      ddz.bombs = 0;
+      ddz.plays = [0, 0, 0];
+      ddz.roundKey = `ddz-${state.authName}-${Date.now()}`;
+      ddz.scorePosted = false;
+      ddz.hintSig = '';
+      ddz.hintCursor = -1;
+      ddz.hintTotal = 0;
+      ddz.hintShown = false;
+      state.selectedCardIds.clear();
+      state.players = ddz.players;
+      state.playerCount = 3;
+
+      renderAll();
+      showToast(`第${ddz.roundNumber}局，由【${ddzName(ddz.bidStart)}】先叫分`, 1600);
+      ddzProcessBid();
+    }
+
+    function ddzBidLabel(player) {
+      if (player.bid === null) return '';
+      if (player.bid === 0) return '不叫';
+      return `${player.bid}分`;
+    }
+
+    function ddzProcessBid() {
+      if (!ddz.active || ddz.phase !== 'BID') return;
+      const player = ddz.players[ddz.bidTurn];
+      document.getElementById('phaseBanner').textContent = `叫分：轮到【${player.name}】`;
+      renderAll();
+      if (!player.isHuman) {
+        ddz.timer = setTimeout(() => ddzAiBid(player), 800);
+      }
+    }
+
+    function ddzHandStrength(hand) {
+      let score = 0;
+      const groups = ddzGroups(hand);
+      groups.forEach(g => {
+        if (g.val === 17) score += 4;
+        else if (g.val === 16) score += 3;
+        else if (g.val === 15) score += 2;
+        else if (g.val === 14) score += 1;
+        if (g.n === 4) score += 4;
+      });
+      return score;
+    }
+
+    function ddzAiBid(player) {
+      if (!ddz.active || ddz.phase !== 'BID' || ddz.bidTurn !== player.id) return;
+      const strength = ddzHandStrength(player.hand);
+      let want = 0;
+      if (strength >= 10) want = 3;
+      else if (strength >= 7) want = 2;
+      else if (strength >= 5) want = 1;
+      if (want <= ddz.highBid) want = 0;
+      ddzApplyBid(player, want);
+    }
+
+    function ddzPlayerBid(score) {
+      if (!ddz.active || ddz.phase !== 'BID' || ddz.bidTurn !== 0) return;
+      if (score !== 0 && score <= ddz.highBid) {
+        showToast('叫分必须比前面的高', 1200);
+        return;
+      }
+      ddzApplyBid(ddz.players[0], score);
+    }
+
+    function ddzApplyBid(player, score) {
+      player.bid = score;
+      if (score > ddz.highBid) {
+        ddz.highBid = score;
+        ddz.highBidder = player.id;
+      }
+      ddz.bidCount += 1;
+      playTone(score ? 620 : 280, 0.08);
+      if (score === 3 || ddz.bidCount >= 3) {
+        ddzFinishBid();
+        return;
+      }
+      ddz.bidTurn = (ddz.bidTurn + 1) % 3;
+      ddzProcessBid();
+    }
+
+    function ddzFinishBid() {
+      if (ddz.highBidder === null) {
+        showToast('三家都不叫，重新发牌', 1500);
+        ddz.timer = setTimeout(() => ddzStartRound(false), 900);
+        ddz.roundNumber -= 1;
+        return;
+      }
+      ddz.landlordId = ddz.highBidder;
+      ddz.bottomShown = true;
+      const lord = ddz.players[ddz.landlordId];
+      lord.hand = ddzSort(lord.hand.concat(ddz.bottom));
+      ddz.phase = 'PLAYING';
+      ddz.currentTurnId = ddz.landlordId;
+      ddz.lastPlay = null;
+      ddz.passCount = 0;
+      showToast(`【${lord.name}】叫了 ${ddz.highBid} 分，成为地主`, 1800);
+      ddzNextTurn();
+    }
+
+    function ddzNextTurn() {
+      if (!ddz.active || ddz.phase !== 'PLAYING') return;
+      if (ddz.lastPlay && ddz.passCount >= 2) {
+        ddz.lastPlay = null;
+        ddz.passCount = 0;
+        ddz.players.forEach(p => { p.lastAction = null; });
+      }
+      ddz.hintSig = '';
+      ddz.hintCursor = -1;
+      ddz.hintShown = false;
+      const cur = ddz.players[ddz.currentTurnId];
+      document.getElementById('phaseBanner').textContent = `出牌：轮到【${cur.name}】`;
+      renderAll();
+      if (!cur.isHuman) {
+        ddz.timer = setTimeout(() => ddzAiPlay(cur), 900);
+      }
+    }
+
+    function ddzPlay(player, cards) {
+      const combo = analyzeDdz(cards);
+      if (!combo || !ddzCanBeat(combo, ddz.lastPlay ? ddz.lastPlay.combo : null)) return;
+      const ids = new Set(cards.map(c => c.id));
+      player.hand = player.hand.filter(c => !ids.has(c.id));
+      player.lastAction = { type: 'PLAY', cards, combo };
+      ddz.lastPlay = { playerId: player.id, cards: ddzSort(cards), combo };
+      ddz.passCount = 0;
+      ddz.plays[player.id] += 1;
+      if (combo.type === 'BOMB' || combo.type === 'ROCKET') ddz.bombs += 1;
+      if (player.isHuman) state.selectedCardIds.clear();
+      playTone(combo.type === 'BOMB' || combo.type === 'ROCKET' ? 760 : 480, 0.12);
+      if (combo.type === 'BOMB' || combo.type === 'ROCKET') {
+        showToast(`${player.name} 打出【${combo.label}】`, 1400);
+      }
+      if (player.hand.length === 0) {
+        ddzGameOver(player);
+        return;
+      }
+      ddz.currentTurnId = (ddz.currentTurnId + 1) % 3;
+      ddzNextTurn();
+    }
+
+    function ddzPass(player) {
+      player.lastAction = { type: 'PASS' };
+      ddz.passCount += 1;
+      if (player.isHuman) state.selectedCardIds.clear();
+      playTone(240, 0.08);
+      ddz.currentTurnId = (ddz.currentTurnId + 1) % 3;
+      ddzNextTurn();
+    }
+
+    function ddzChooseAiMove(ai, moves) {
+      const sorted = ddzSortMoves(moves);
+      const finish = sorted.find(m => m.cards.length === ai.hand.length);
+      if (finish) return finish;
+      const target = ddz.lastPlay;
+      if (target && ddzIsFarmer(ai.id) && ddzIsFarmer(target.playerId)) {
+        return null;
+      }
+      const normal = sorted.filter(m => m.combo.type !== 'BOMB' && m.combo.type !== 'ROCKET');
+      if (!target) {
+        const longer = normal.slice().sort((a, b) => b.cards.length - a.cards.length || a.combo.mainVal - b.combo.mainVal);
+        return longer[0] || sorted[0] || null;
+      }
+      if (normal.length) return normal[0];
+      const nextId = (ai.id + 1) % 3;
+      const prevId = (ai.id + 2) % 3;
+      const danger = ddz.players[nextId].hand.length <= 2 || ddz.players[prevId].hand.length <= 2;
+      if (danger || !ddzIsFarmer(ai.id)) return sorted[0] || null;
+      if (target && ddz.players[target.playerId].hand.length <= 3) return sorted[0] || null;
+      return null;
+    }
+
+    function ddzAiPlay(ai) {
+      if (!ddz.active || ddz.phase !== 'PLAYING' || ddz.currentTurnId !== ai.id) return;
+      const target = ddz.lastPlay ? ddz.lastPlay.combo : null;
+      const moves = ddzFindMoves(ai.hand, target);
+      const pick = ddzChooseAiMove(ai, moves);
+      if (!pick) {
+        if (!ddz.lastPlay) {
+          const fallback = ddzSortMoves(ddzFindMoves(ai.hand, null))[0];
+          if (fallback) ddzPlay(ai, fallback.cards);
+          return;
+        }
+        ddzPass(ai);
+        return;
+      }
+      ddzPlay(ai, pick.cards);
+    }
+
+    function ddzPlayerSubmit() {
+      if (ddz.phase !== 'PLAYING' || ddz.currentTurnId !== 0) return;
+      const me = ddz.players[0];
+      const chosen = me.hand.filter(c => state.selectedCardIds.has(c.id));
+      const combo = analyzeDdz(chosen);
+      if (!combo) {
+        showToast('这组牌不是斗地主的合法牌型', 1400);
+        return;
+      }
+      if (!ddzCanBeat(combo, ddz.lastPlay ? ddz.lastPlay.combo : null)) {
+        showToast('压不住桌面上的牌', 1200);
+        return;
+      }
+      ddzPlay(me, chosen);
+    }
+
+    function ddzPlayerPass() {
+      if (ddz.phase !== 'PLAYING' || ddz.currentTurnId !== 0) return;
+      if (!ddz.lastPlay || ddz.lastPlay.playerId === 0) {
+        showToast('你是领出方，必须出牌', 1200);
+        return;
+      }
+      ddzPass(ddz.players[0]);
+    }
+
+    function ddzHint() {
+      if (ddz.phase !== 'PLAYING' || ddz.currentTurnId !== 0) return;
+      const me = ddz.players[0];
+      const target = ddz.lastPlay ? ddz.lastPlay.combo : null;
+      const moves = ddzSortMoves(ddzFindMoves(me.hand, target));
+      if (!moves.length) {
+        showToast(target ? '没有能压过的牌' : '没有可出的牌', 1200);
+        return;
+      }
+      const sig = moves.map(m => ddzKey(m.cards)).join('|') + '|' + (ddz.lastPlay ? ddz.lastPlay.playerId : 'lead');
+      if (ddz.hintSig !== sig) {
+        ddz.hintSig = sig;
+        ddz.hintCursor = 0;
+      } else {
+        ddz.hintCursor = (ddz.hintCursor + 1) % moves.length;
+      }
+      ddz.hintTotal = moves.length;
+      ddz.hintShown = true;
+      state.selectedCardIds = new Set(moves[ddz.hintCursor].cards.map(c => c.id));
+      renderPlayerHand();
+      updateSelectionHintAndButtons();
+    }
+
+    function ddzScore() {
+      const landlordWon = ddz.players[ddz.landlordId].hand.length === 0;
+      let mult = 1;
+      for (let i = 0; i < ddz.bombs; i++) mult *= 2;
+      let spring = false;
+      if (landlordWon) {
+        spring = ddz.players.every(p => p.id === ddz.landlordId || ddz.plays[p.id] === 0);
+      } else {
+        spring = ddz.plays[ddz.landlordId] <= 1;
+      }
+      if (spring) mult *= 2;
+      const stake = ddz.highBid * mult;
+      const deltas = [0, 0, 0];
+      ddz.players.forEach(p => {
+        if (p.id === ddz.landlordId) deltas[p.id] = landlordWon ? stake * 2 : -stake * 2;
+        else deltas[p.id] = landlordWon ? -stake : stake;
+      });
+      const bits = [`底分 ${ddz.highBid}`];
+      if (ddz.bombs) bits.push(`炸弹/王炸 ${ddz.bombs} 次`);
+      if (spring) bits.push(landlordWon ? '春天' : '反春');
+      bits.push(`每份 ${stake} 分`);
+      return { landlordWon, deltas, reason: bits.join(' · '), spring };
+    }
+
+    function ddzGameOver(winner) {
+      ddz.phase = 'GAMEOVER';
+      ddzClearTimer();
+      const board = ddzScore();
+      const humanWin = board.deltas[0] > 0;
+      const lines = ddz.players.map((p, i) => `${escText(p.name)} ${formatDelta(board.deltas[i])}`).join('<br>');
+      document.getElementById('resultEmoji').textContent = humanWin ? '🏆' : '💔';
+      document.getElementById('resultTitle').textContent = humanWin ? '恭喜获胜！' : '惜败一局';
+      document.getElementById('resultDesc').innerHTML =
+        (board.landlordWon
+          ? `地主【${escText(ddzName(ddz.landlordId))}】先出完，地主赢。`
+          : `【${escText(winner.name)}】先出完，农民赢。`)
+        + `<br><br><b>${escText(board.reason)}</b><br>${lines}<br><span id="scoreSaveNote">正在记下积分...</span>`;
+      renderAll();
+      ddzPostScore(board.deltas[0]);
+      setTimeout(() => document.getElementById('resultModal').classList.add('show'), 650);
+    }
+
+    async function ddzPostScore(delta) {
+      const note = document.getElementById('scoreSaveNote');
+      if (!delta) {
+        if (note) note.textContent = `你的积分不变，当前 ${state.points} 分`;
+        return;
+      }
+      if (ddz.scorePosted) return;
+      ddz.scorePosted = true;
+      try {
+        const data = await api('/api/settle', { delta, roundKey: ddz.roundKey });
+        state.points = data.points;
+        paintPoints();
+        if (note) note.textContent = `已记入账号：你 ${formatDelta(delta)}，当前 ${state.points} 分`;
+      } catch (err) {
+        ddz.scorePosted = false;
+        if (note) note.textContent = err.message || '积分没记上';
+      }
+    }
+
+    function ddzCardHtml(card, mini) {
+      const label = card.rank;
+      const suit = card.suitSymbol || (card.val >= 16 ? '🃏' : '');
+      if (mini) {
+        return `<div class="mini-card ${card.color}"><span class="c-val">${label}</span><span class="c-suit">${suit}</span></div>`;
+      }
+      return '';
+    }
+
+    function ddzRenderOpponents() {
+      const row = document.getElementById('opponentsRow');
+      row.innerHTML = '';
+      const order = [2, 1];
+      const area = row.parentElement;
+      const areaW = area ? area.clientWidth : window.innerWidth;
+      const areaH = area ? area.clientHeight : window.innerHeight;
+      row.className = 'opponents-row';
+      const seated = [];
+      order.forEach((pid, idx) => {
+        const p = ddz.players[pid];
+        const isTurn = (ddz.phase === 'BID' && ddz.bidTurn === pid) || (ddz.phase === 'PLAYING' && ddz.currentTurnId === pid);
+        let roleHtml = '';
+        if (ddz.landlordId !== null) {
+          roleHtml = pid === ddz.landlordId
+            ? '<span class="role-badge role-solo">地主</span>'
+            : '<span class="role-badge role-ally">农民</span>';
+        }
+        const countBadgeHtml = state.viewMode === 'COUNT' ? `<span class="card-count-badge">${p.hand.length}</span>` : '';
+        let openCardsHtml = '';
+        if (state.viewMode === 'OPEN') {
+          const cardsStr = p.hand.map(c => `<span class="tiny-card ${c.color}">${c.suitSymbol}${c.rank}</span>`).join('');
+          openCardsHtml = `<div class="open-hand-strip">${cardsStr || '<span style="font-size:10px;color:#94a3b8;">已出完</span>'}</div>`;
+        }
+        let statusTag = '';
+        if (ddz.phase === 'BID') {
+          const label = ddzBidLabel(p);
+          if (label) statusTag = `<span style="color:#fde047;font-size:11px;">${label}</span>`;
+        } else if (p.lastAction && p.lastAction.type === 'PASS') {
+          statusTag = '<span style="color:#fca5a5;font-size:11px;">不出</span>';
+        }
+        const pod = document.createElement('div');
+        pod.className = `player-pod ${isTurn ? 'active-turn' : ''}`;
+        pod.innerHTML = `
+          <div class="avatar-wrap">
+            ${roleHtml}
+            <span class="ai-tag">AI</span>
+            <div class="avatar-portrait">${p.avatar}</div>
+            ${countBadgeHtml}
+          </div>
+          <div class="player-name"><span>${p.name}</span></div>
+          ${statusTag}
+          ${openCardsHtml}
+        `;
+        row.appendChild(pod);
+        seated.push({ pod, idx });
+      });
+      const ringRx = Math.max(80, Math.min(areaW * 0.32, 280));
+      const centerY = areaH * 0.42;
+      seated.forEach(({ pod }, i) => {
+        const x = i === 0 ? ringRx : -ringRx;
+        pod.style.left = `calc(50% + ${x.toFixed(2)}px)`;
+        pod.style.top = `${centerY.toFixed(2)}px`;
+      });
+    }
+
+    function ddzBottomHtml() {
+      if (!ddz.bottom.length) return '';
+      if (!ddz.bottomShown) {
+        return '<div class="last-play-meta">底牌 3 张，定地主后公开</div>';
+      }
+      const cards = ddz.bottom.map(c => ddzCardHtml(c, true)).join('');
+      return `<div class="last-play-meta">底牌</div><div class="played-cards-row">${cards}</div>`;
+    }
+
+    function ddzRenderCenter() {
+      const box = document.getElementById('lastPlayBox');
+      if (ddz.phase === 'BID') {
+        const high = ddz.highBidder === null ? '还没有人叫分' : `${ddzName(ddz.highBidder)} ${ddz.highBid} 分`;
+        box.innerHTML = `${ddzBottomHtml()}<div class="last-play-meta">当前最高：<b style="color:#fff;">${high}</b></div>`;
+        return;
+      }
+      if (!ddz.lastPlay) {
+        const turnName = ddzName(ddz.currentTurnId);
+        box.innerHTML = `${ddzBottomHtml()}<div class="last-play-meta">新一轮领出 · 等待【${turnName}】出牌</div>`;
+        return;
+      }
+      const cardsHtml = ddz.lastPlay.cards.map(c => ddzCardHtml(c, true)).join('');
+      box.innerHTML = `
+        ${ddzBottomHtml()}
+        <div class="last-play-meta">【${ddzName(ddz.lastPlay.playerId)}】打出：<b>${ddz.lastPlay.combo.label}</b></div>
+        <div class="played-cards-row">${cardsHtml}</div>
+      `;
+    }
+
+    function ddzRenderSelf() {
+      const me = ddz.players[0];
+      if (!me) return;
+      const bar = document.getElementById('selfStatusBar');
+      let roleText = '身份待定';
+      if (ddz.landlordId !== null) {
+        roleText = ddz.landlordId === 0
+          ? '<span style="color:#f87171;font-weight:800;">地主</span>'
+          : '<span style="color:#38bdf8;font-weight:800;">农民</span>';
+      }
+      const bid = ddzBidLabel(me);
+      bar.innerHTML = `<span>😎 ${me.name} · 剩 <b>${me.hand.length}</b> 张 · ${roleText}${bid ? ' · ' + bid : ''}</span>`;
+    }
+
+    function ddzRenderHand() {
+      const container = document.getElementById('playerHandContainer');
+      const me = ddz.players[0];
+      if (!me) return;
+      container.innerHTML = '';
+      const count = me.hand.length;
+      const maxWidth = Math.min(window.innerWidth - 24, 760);
+      const cardW = 56;
+      const overlap = count > 1 ? Math.min(36, Math.max(16, Math.floor((maxWidth - cardW) / (count - 1)))) : 0;
+      me.hand.forEach((card, idx) => {
+        const el = document.createElement('div');
+        el.className = `hand-card ${card.color} ${state.selectedCardIds.has(card.id) ? 'selected' : ''}`;
+        el.dataset.cardId = card.id;
+        if (idx > 0) el.style.marginLeft = `-${cardW - overlap}px`;
+        el.style.zIndex = state.selectedCardIds.has(card.id) ? 100 + idx : idx + 1;
+        const suit = card.suitSymbol || '🃏';
+        el.innerHTML = `
+          <div class="card-top">
+            <span class="card-rank">${card.rank}</span>
+            <span class="card-suit-small">${card.suitSymbol}</span>
+          </div>
+          <div class="card-suit-big">${suit}</div>
+        `;
+        container.appendChild(el);
+      });
+    }
+
+    function ddzRenderButtons() {
+      const hint = document.getElementById('selectionHint');
+      const bar = document.getElementById('actionBar');
+      const me = ddz.players[0];
+      if (!me) return;
+      const selected = me.hand.filter(c => state.selectedCardIds.has(c.id));
+      if (!selected.length) {
+        hint.className = 'selection-hint';
+        hint.textContent = '点选或滑动选牌。顺子至少 5 张，连对至少 3 对。';
+      } else {
+        const combo = analyzeDdz(selected);
+        if (combo) {
+          const playable = ddz.phase === 'PLAYING' && ddzCanBeat(combo, ddz.lastPlay ? ddz.lastPlay.combo : null);
+          hint.className = `selection-hint ${playable ? 'valid' : 'invalid'}`;
+          hint.textContent = `已选：${combo.label}${ddz.phase === 'PLAYING' ? (playable ? ' · 可出牌' : ' · 压不住桌面牌') : ''}`;
+        } else {
+          hint.className = 'selection-hint invalid';
+          hint.textContent = `已选 ${selected.length} 张 · 还不是合法牌型`;
+        }
+      }
+      bar.innerHTML = '';
+      if (ddz.phase === 'BID') {
+        if (ddz.bidTurn === 0) {
+          const btn = (score, label, cls) => {
+            const disabled = score !== 0 && score <= ddz.highBid ? 'disabled' : '';
+            return `<button class="btn ${cls}" ${disabled} onclick="ddzPlayerBid(${score})">${label}</button>`;
+          };
+          bar.innerHTML = btn(0, '不叫', 'btn-secondary') + btn(1, '1分', 'btn-gold') + btn(2, '2分', 'btn-gold') + btn(3, '3分', 'btn-primary');
+        } else {
+          bar.innerHTML = `<span style="font-size:12px;color:#cbd5e1;">等待【${ddzName(ddz.bidTurn)}】叫分...</span>`;
+        }
+        return;
+      }
+      if (ddz.phase === 'PLAYING') {
+        if (ddz.currentTurnId !== 0) {
+          bar.innerHTML = `<span style="font-size:12px;color:#cbd5e1;">等待【${ddzName(ddz.currentTurnId)}】出牌...</span>`;
+          return;
+        }
+        const canPass = Boolean(ddz.lastPlay && ddz.lastPlay.playerId !== 0);
+        const combo = analyzeDdz(selected);
+        const canSubmit = Boolean(combo && ddzCanBeat(combo, ddz.lastPlay ? ddz.lastPlay.combo : null));
+        bar.innerHTML = `
+          <button class="btn btn-secondary" ${canPass ? '' : 'disabled'} onclick="playerPassPlay()">不出</button>
+          <button class="btn btn-secondary" onclick="clearSelection()">重选</button>
+          <button class="btn btn-gold" onclick="playerHintMove()">💡 提示</button>
+          <button class="btn btn-primary" ${canSubmit ? '' : 'disabled'} onclick="playerSubmitPlay()">出牌</button>
+        `;
+        return;
+      }
+      if (ddz.phase === 'GAMEOVER') {
+        bar.innerHTML = '<span style="font-size:12px;color:#cbd5e1;">本局结束</span>';
+      }
+    }
+
+    function ddzRenderAll() {
+      document.getElementById('deckInfoTag').textContent = ddz.landlordId === null
+        ? '54 张 · 三人 · 叫分定地主'
+        : `地主【${ddzName(ddz.landlordId)}】 · 叫分 ${ddz.highBid} · 炸弹 ${ddz.bombs}`;
+      ddzRenderOpponents();
+      ddzRenderCenter();
+      ddzRenderSelf();
+      ddzRenderHand();
+      ddzRenderButtons();
+    }
+
+    (function hookDdz() {
+      const rulesList = document.querySelector('#rulesModal .rule-list');
+      const kbaoRules = rulesList ? rulesList.outerHTML : '';
+
+      const origRenderAll = renderAll;
+      renderAll = function () {
+        if (ddz.active) return ddzRenderAll();
+        return origRenderAll();
+      };
+      const origRenderOpponents = renderOpponents;
+      renderOpponents = function () {
+        if (ddz.active) return ddzRenderOpponents();
+        return origRenderOpponents();
+      };
+      const origRenderHand = renderPlayerHand;
+      renderPlayerHand = function () {
+        if (ddz.active) return ddzRenderHand();
+        return origRenderHand();
+      };
+      const origButtons = updateSelectionHintAndButtons;
+      updateSelectionHintAndButtons = function () {
+        if (ddz.active) return ddzRenderButtons();
+        return origButtons();
+      };
+      const origSubmit = playerSubmitPlay;
+      playerSubmitPlay = function () {
+        if (ddz.active) return ddzPlayerSubmit();
+        return origSubmit();
+      };
+      const origPass = playerPassPlay;
+      playerPassPlay = function () {
+        if (ddz.active) return ddzPlayerPass();
+        return origPass();
+      };
+      const origHint = playerHintMove;
+      playerHintMove = function () {
+        if (ddz.active) return ddzHint();
+        return origHint();
+      };
+      const origClear = clearSelection;
+      clearSelection = function () {
+        if (ddz.active) {
+          state.selectedCardIds.clear();
+          ddz.hintShown = false;
+          ddzRenderHand();
+          ddzRenderButtons();
+          return;
+        }
+        return origClear();
+      };
+      const origStart = startNewRound;
+      startNewRound = function (resetAll = false) {
+        if (ddz.active) return ddzStartRound(Boolean(resetAll));
+        return origStart(resetAll);
+      };
+      const origRestart = restartRound;
+      restartRound = function () {
+        if (ddz.active) return ddzStartRound(true);
+        return origRestart();
+      };
+      const origKbao = openKbaoCount;
+      openKbaoCount = function () {
+        ddzClearTimer();
+        ddz.active = false;
+        ddzSetTitle();
+        return origKbao();
+      };
+      const origLobby = backToLobby;
+      backToLobby = function () {
+        ddzClearTimer();
+        return origLobby();
+      };
+      const origShowLobby = showLobby;
+      showLobby = function () {
+        ddzClearTimer();
+        ddzSetTitle();
+        return origShowLobby();
+      };
+      const origHome = openHomeScreen;
+      openHomeScreen = function () {
+        if (ddz.active) {
+          showToast('斗地主固定三人', 1200);
+          return;
+        }
+        return origHome();
+      };
+      const origRules = openRulesModal;
+      openRulesModal = function () {
+        const list = document.querySelector('#rulesModal .rule-list');
+        const title = document.querySelector('#rulesModal .modal-title span');
+        if (list) {
+          if (ddz.active) {
+            list.outerHTML = DDZ_RULES_HTML;
+            if (title) title.textContent = '📜 斗地主规则';
+          } else {
+            const current = document.querySelector('#rulesModal .rule-list');
+            if (current && kbaoRules) current.outerHTML = kbaoRules;
+            if (title) title.textContent = '📜 游戏规则说明';
+          }
+        }
+        return origRules();
+      };
+    })();
+
   </script>
 </body>
 </html>
